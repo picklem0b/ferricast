@@ -783,11 +783,32 @@ impl<'a> Validator<'a> {
                         self.check_expr(callee, function, scope, nodes, &format!("{path}.callee"));
                     }
                     Callee::Unresolved(name) => {
-                        self.error(
-                            4,
-                            format!("{path}.callee"),
-                            format!("unresolved callee {name} cannot enter the M0 pipeline"),
-                        );
+                        if let Some(arity) = libc_builtin(name) {
+                            if args.len() != arity {
+                                self.error(
+                                    4,
+                                    path,
+                                    format!(
+                                        "call to {name} has {} arguments, expected {arity}",
+                                        args.len()
+                                    ),
+                                );
+                            } else {
+                                self.check_libc_call(name, args, path);
+                            }
+                        } else if matches!(name.as_str(), "calloc" | "realloc") {
+                            self.error(
+                                4,
+                                format!("{path}.callee"),
+                                format!("{name} needs the M2 heap model"),
+                            );
+                        } else {
+                            self.error(
+                                4,
+                                format!("{path}.callee"),
+                                format!("unresolved callee {name} cannot enter the M0 pipeline"),
+                            );
+                        }
                     }
                 }
                 for (index, arg) in args.iter().enumerate() {
@@ -814,6 +835,41 @@ impl<'a> Validator<'a> {
                     format!("unsupported expression {spelling} cannot enter the M0 pipeline"),
                 );
             }
+        }
+    }
+
+    /// The shape of a libc allocation call: `malloc` takes the size in bytes
+    /// and `free` takes the pointer it releases. Neither has a definition in
+    /// the translation unit, so both arrive as unresolved names, and both are
+    /// lowered by the translation step rather than the pipeline refusing them.
+    fn check_libc_call(&mut self, name: &str, args: &[Expr], path: &str) {
+        let argument = &args[0];
+        match name {
+            "malloc" => {
+                let integer = matches!(
+                    self.program.types.canonical(argument.ty),
+                    Some(Type::Int { .. })
+                        | Some(Type::Char { .. })
+                        | Some(Type::Enum { .. })
+                        | Some(Type::Named { .. })
+                );
+                if !integer {
+                    self.error(
+                        7,
+                        format!("{path}.args[0]"),
+                        "the size argument of malloc must be an integer",
+                    );
+                }
+            }
+            "free" => {
+                if !matches!(
+                    self.program.types.canonical(argument.ty),
+                    Some(Type::Pointer { .. })
+                ) {
+                    self.error(7, format!("{path}.args[0]"), "free needs a pointer");
+                }
+            }
+            _ => {}
         }
     }
 
@@ -972,3 +1028,14 @@ fn binary_needs_equal_operands(op: &str) -> bool {
 // tables; analysis supplies them at M2.
 // Invariant 10: configuration formulas are well formed. M0 has no formulas;
 // the preprocessor supplies them at M4.
+
+/// The libc allocation functions the heap step lowers, with the number of
+/// arguments each takes. They have no definition in the translation unit, so a
+/// call to one arrives as an unresolved name.
+fn libc_builtin(name: &str) -> Option<usize> {
+    match name {
+        "malloc" => Some(1),
+        "free" => Some(1),
+        _ => None,
+    }
+}

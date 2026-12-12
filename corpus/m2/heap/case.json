@@ -1,0 +1,13 @@
+{
+  "schema": "recast-case/1",
+  "calls": [
+    { "function": "scaled", "args": [3] },
+    { "function": "scaled", "args": [-4] },
+    { "function": "bumped", "args": [5] },
+    { "function": "bumped", "args": [-1] },
+    { "function": "pair_span", "args": [2, 9] },
+    { "function": "pair_span", "args": [-5, -1] },
+    { "function": "summed", "args": [3, 4] },
+    { "function": "summed", "args": [0, -2] }
+  ]
+}

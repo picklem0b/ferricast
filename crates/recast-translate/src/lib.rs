@@ -182,6 +182,9 @@ fn append_global(
         params: BTreeSet::new(),
         slices: Vec::new(),
         borrowed: RefCell::new(BTreeSet::new()),
+        heap: RefCell::new(BTreeSet::new()),
+        freed: RefCell::new(BTreeSet::new()),
+        written: BTreeSet::new(),
     };
     let value = translator.value(init, global.ty)?;
     file.items.push(RItem::Const {
@@ -251,6 +254,15 @@ struct Translator<'a> {
     /// `&mut` per place, so a second borrow or a write through the place is
     /// refused rather than emitted as borrow-checker errors.
     borrowed: RefCell<BTreeSet<String>>,
+    /// Locals bound to a heap allocation in this function: their Rust binding
+    /// is a `Box`, so they are not references and `free` is a drop.
+    heap: RefCell<BTreeSet<String>>,
+    /// Heap locals already released: a later use is UB-003, which safe Rust
+    /// cannot express at all.
+    freed: RefCell<BTreeSet<String>>,
+    /// Locals whose place is written through (`*p`, `p.f`, `p[i]`), which is
+    /// what makes the Rust binding need `mut`.
+    written: BTreeSet<String>,
     /// Serial for generated labels, so two nested loops cannot shadow another
     /// loop's label.
     labels: Cell<u32>,
@@ -284,9 +296,11 @@ impl<'a> Translator<'a> {
         }
 
         let mut assigned = BTreeSet::new();
+        let mut written = BTreeSet::new();
         if let Some(body) = &function.body {
             collect_assigned(body, &mut assigned);
             collect_mutable_borrows(program, body, &mut assigned);
+            collect_place_writes(body, &mut written);
         }
 
         let mut params = BTreeSet::new();
@@ -304,6 +318,9 @@ impl<'a> Translator<'a> {
             params,
             slices,
             borrowed: RefCell::new(BTreeSet::new()),
+            heap: RefCell::new(BTreeSet::new()),
+            freed: RefCell::new(BTreeSet::new()),
+            written,
             labels: Cell::new(0),
         })
     }
@@ -660,6 +677,26 @@ impl<'a> Translator<'a> {
 
     fn decl(&self, name: &str, ty: TypeId, init: Option<&Expr>) -> Result<RStmt, TranslateError> {
         check_ident(name).map_err(|message| self.error(message))?;
+        if let Some(init) = init {
+            if let Some(pointee) = self.heap_allocation(ty, init)? {
+                // `malloc` of one object is that object's owner: the Rust
+                // binding is a `Box`, allocated where C's allocation happened
+                // and released where `free` appears.
+                self.heap.borrow_mut().insert(name.to_string());
+                let element = self.rust_type(pointee)?;
+                let value =
+                    zero_value(self.program, pointee).map_err(|message| self.error(message))?;
+                return Ok(RStmt::Let {
+                    name: name.to_string(),
+                    mutable: self.written.contains(name),
+                    ty: format!("Box<{element}>"),
+                    init: Some(RExpr::Call {
+                        callee: Box::new(RExpr::Path("Box::new".to_string())),
+                        args: vec![value],
+                    }),
+                });
+            }
+        }
         if self.is_mutable_pointer(ty) {
             if let Some(init) = init {
                 self.track_borrow(init)?;
@@ -686,7 +723,82 @@ impl<'a> Translator<'a> {
         })
     }
 
+    /// `T *p = malloc(sizeof(T))`: the one heap allocation this step lowers.
+    ///
+    /// The exporter folds `sizeof(T)` to its byte count, so the request is
+    /// checked against the pointee's layout. A request for more than one object
+    /// is a heap array, which needs the extent model; `calloc`, `realloc` and a
+    /// size that is not a constant are outside the step and named as such.
+    fn heap_allocation(&self, ty: TypeId, init: &Expr) -> Result<Option<TypeId>, TranslateError> {
+        let inner = unwrap_casts(init);
+        let ExprKind::Call {
+            callee: Callee::Unresolved(name),
+            args,
+        } = &inner.kind
+        else {
+            return Ok(None);
+        };
+        if name != "malloc" && name != "calloc" && name != "realloc" && name != "free" {
+            return Ok(None);
+        }
+        if name != "malloc" {
+            return Err(self.error(format!(
+                "{name} needs the M2 heap model; only `malloc` of one object is translated"
+            )));
+        }
+        let Some(Type::Pointer { pointee, .. }) = self.program.types.canonical(ty) else {
+            return Err(self.error(
+                "a malloc result needs a pointer initialization, `T *p = malloc(sizeof(T))`",
+            ));
+        };
+        let (Some(size), Some(layout)) = (int_literal(&args[0]), type_size(self.program, *pointee))
+        else {
+            return Err(self.error(
+                "a malloc whose size is not the pointee's `sizeof` needs the M2 extent model",
+            ));
+        };
+        if size < 0 || size as u64 != layout {
+            return Err(self.error(format!(
+                "malloc of {size} bytes is not one {layout}-byte object; a heap array needs the M2 extent model"
+            )));
+        }
+        Ok(Some(*pointee))
+    }
+
+    /// `free(p)` on a heap local: the Rust owner is dropped exactly where C
+    /// released it, and the name is dead afterwards.
+    fn free_statement(&self, args: &[Expr]) -> Result<RStmt, TranslateError> {
+        let argument = unwrap_casts(&args[0]);
+        let ExprKind::Local(name) = &argument.kind else {
+            return Err(self
+                .error("freeing a pointer that is not a heap local needs the M2 ownership model"));
+        };
+        if !self.heap.borrow().contains(name) {
+            return Err(self.error(format!(
+                "freeing {name}, which is not a heap allocation, needs the M2 ownership model"
+            )));
+        }
+        if !self.freed.borrow_mut().insert(name.clone()) {
+            return Err(self.error(format!(
+                "{name} is freed twice; double free is UB-004, which the M2 ownership model rejects"
+            )));
+        }
+        Ok(RStmt::Expr(RExpr::Call {
+            callee: Box::new(RExpr::Path("drop".to_string())),
+            args: vec![RExpr::Path(name.clone())],
+        }))
+    }
+
     fn expr_statement(&self, expr: &Expr) -> Result<RStmt, TranslateError> {
+        if let ExprKind::Call {
+            callee: Callee::Unresolved(name),
+            args,
+        } = &expr.kind
+        {
+            if name == "free" {
+                return self.free_statement(args);
+            }
+        }
         if let ExprKind::Cast { to, expr, .. } = &expr.kind {
             if matches!(self.program.types.get(*to), Some(Type::Void)) {
                 // `(void)x;` evaluates `x` and drops the value.
@@ -842,6 +954,11 @@ impl<'a> Translator<'a> {
             ExprKind::CharLit(value) => Ok(self.int_literal(i64::from(*value), expr.ty)),
             ExprKind::StringLit(value) => Ok(RExpr::Bytes(value.clone().into_bytes())),
             ExprKind::Local(name) => {
+                if self.freed.borrow().contains(name) {
+                    return Err(self.error(format!(
+                        "{name} is used after free, which is UB-003; safe Rust cannot express it"
+                    )));
+                }
                 if let Some(plan) = self.slice_by_length(name) {
                     return Ok(RExpr::Method {
                         receiver: Box::new(RExpr::Path(plan.pointer.clone())),
@@ -955,25 +1072,29 @@ impl<'a> Translator<'a> {
             }),
             ExprKind::InitList(_) => self.aggregate(expr, expr.ty),
             ExprKind::Call { callee, args } => {
-                let (name, parameters, group) = match callee {
-                    Callee::Direct(id) => {
-                        let function = self.program.function(id).ok_or_else(|| {
-                            self.error(format!("call target {id} does not exist"))
-                        })?;
-                        let params = &function.signature.params;
-                        (
-                            function.name.clone(),
-                            params.iter().map(|param| param.ty).collect::<Vec<_>>(),
-                            slice_group(self.program, params),
-                        )
-                    }
-                    Callee::Indirect(_) => {
-                        return Err(self.error("indirect calls are not supported"))
-                    }
-                    Callee::Unresolved(name) => {
-                        return Err(self.error(format!("call to unresolved function {name}")))
-                    }
-                };
+                let (name, parameters, group) =
+                    match callee {
+                        Callee::Direct(id) => {
+                            let function = self.program.function(id).ok_or_else(|| {
+                                self.error(format!("call target {id} does not exist"))
+                            })?;
+                            let params = &function.signature.params;
+                            (
+                                function.name.clone(),
+                                params.iter().map(|param| param.ty).collect::<Vec<_>>(),
+                                slice_group(self.program, params),
+                            )
+                        }
+                        Callee::Indirect(_) => {
+                            return Err(self.error("indirect calls are not supported"))
+                        }
+                        Callee::Unresolved(name) => return Err(self.error(if name == "malloc" {
+                            "malloc is translated only in a declaration, `T *p = malloc(sizeof(T))`"
+                                .to_string()
+                        } else {
+                            format!("call to unresolved function {name}")
+                        })),
+                    };
                 let mut lowered = Vec::with_capacity(args.len());
                 let mut mutable_roots = BTreeSet::new();
                 for (index, arg) in args.iter().enumerate() {
@@ -983,6 +1104,16 @@ impl<'a> Translator<'a> {
                         continue;
                     }
                     let expected = parameters.get(index).copied().unwrap_or(arg.ty);
+                    // A heap pointer is an owner (`Box`), and lending it to a
+                    // callee would move or reborrow it with a lifetime the
+                    // model does not carry yet.
+                    if let Some(root) = root_local(unwrap_casts(arg)) {
+                        if self.heap.borrow().contains(root) {
+                            return Err(self.error(format!(
+                                "{root} is a heap pointer passed to a call, which needs the M2 ownership model"
+                            )));
+                        }
+                    }
                     // C lets one object reach a call twice, once per pointer
                     // parameter, and the callee may write through either. Rust
                     // refuses the second mutable borrow, so the call is
@@ -1292,6 +1423,19 @@ impl<'a> Translator<'a> {
             return self.expr(expr);
         }
         if let Some(Type::Pointer { pointee, is_const }) = self.program.types.canonical(to) {
+            // `malloc` only lowers in the declaration that owns the object; a
+            // cast is where every other position is caught.
+            if let ExprKind::Call {
+                callee: Callee::Unresolved(name),
+                ..
+            } = &unwrap_casts(expr).kind
+            {
+                if name == "malloc" {
+                    return Err(self.error(
+                        "malloc is translated only in a declaration, `T *p = malloc(sizeof(T))`",
+                    ));
+                }
+            }
             // The one pointer conversion expressed here is adding const to the
             // pointee, which Rust's coercion already does at the use site.
             // Anything else changes what the pointer may reach.
@@ -1922,6 +2066,125 @@ fn collect_expr_assignments(expr: &Expr, names: &mut BTreeSet<String>) {
 /// Locals and parameters whose address is taken as a mutable pointer: the
 /// borrow is `&mut`, so the binding has to be `mut` even when nothing assigns
 /// it directly.
+/// The local at the root of a written place. `*p`, `p.f`, `p[i]` and the plain
+/// `p` are all writes through `p`, which is what makes the binding need `mut`.
+fn place_root(expr: &Expr) -> Option<&str> {
+    match &expr.kind {
+        ExprKind::Local(name) => Some(name),
+        ExprKind::Paren(inner) | ExprKind::Cast { expr: inner, .. } => place_root(inner),
+        ExprKind::Unary { op, operand, .. } if op == "*" => place_root(operand),
+        ExprKind::Member { base, .. } => place_root(base),
+        ExprKind::Index { base, .. } => place_root(base),
+        _ => None,
+    }
+}
+
+fn collect_place_writes(block: &Block, names: &mut BTreeSet<String>) {
+    for stmt in &block.stmts {
+        collect_stmt_place_writes(stmt, names);
+    }
+}
+
+fn collect_stmt_place_writes(stmt: &Stmt, names: &mut BTreeSet<String>) {
+    match &stmt.kind {
+        StmtKind::Decl { init, .. } => {
+            if let Some(init) = init {
+                collect_expr_place_writes(init, names);
+            }
+        }
+        StmtKind::Expr(expr) => collect_expr_place_writes(expr, names),
+        StmtKind::Return(value) => {
+            if let Some(value) = value {
+                collect_expr_place_writes(value, names);
+            }
+        }
+        StmtKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            collect_expr_place_writes(cond, names);
+            collect_place_writes(then_branch, names);
+            if let Some(else_branch) = else_branch {
+                collect_place_writes(else_branch, names);
+            }
+        }
+        StmtKind::While { cond, body } => {
+            collect_expr_place_writes(cond, names);
+            collect_place_writes(body, names);
+        }
+        StmtKind::For {
+            init,
+            cond,
+            step,
+            body,
+        } => {
+            if let Some(init) = init {
+                collect_stmt_place_writes(init, names);
+            }
+            if let Some(cond) = cond {
+                collect_expr_place_writes(cond, names);
+            }
+            if let Some(step) = step {
+                collect_expr_place_writes(step, names);
+            }
+            collect_place_writes(body, names);
+        }
+        StmtKind::DoWhile { body, cond } => {
+            collect_place_writes(body, names);
+            collect_expr_place_writes(cond, names);
+        }
+        StmtKind::Switch { scrutinee, cases } => {
+            collect_expr_place_writes(scrutinee, names);
+            for case in cases {
+                collect_place_writes(&case.body, names);
+            }
+        }
+        StmtKind::Break | StmtKind::Continue | StmtKind::Empty => {}
+    }
+}
+
+fn collect_expr_place_writes(expr: &Expr, names: &mut BTreeSet<String>) {
+    match &expr.kind {
+        ExprKind::Assign { lhs, rhs, .. } => {
+            if let Some(name) = place_root(lhs) {
+                names.insert(name.to_string());
+            }
+            collect_expr_place_writes(lhs, names);
+            collect_expr_place_writes(rhs, names);
+        }
+        ExprKind::Unary { op, operand, .. } if op == "++" || op == "--" => {
+            if let Some(name) = place_root(operand) {
+                names.insert(name.to_string());
+            }
+            collect_expr_place_writes(operand, names);
+        }
+        _ => {}
+    }
+}
+
+/// `sizeof` the pointee, from the target and the record layouts the exporter
+/// reported. `None` when the type has no layout the frontend recorded.
+fn type_size(program: &Program, id: TypeId) -> Option<u64> {
+    match program.types.canonical(id)? {
+        Type::Bool | Type::Char { .. } => Some(1),
+        Type::Int { bits, .. } => Some(u64::from(*bits) / 8),
+        Type::Float { bits, .. } => Some(u64::from(*bits) / 8),
+        Type::Pointer { .. } => Some(u64::from(program.target.pointer_bits) / 8),
+        Type::Array { elem, len } => Some(type_size(program, *elem)? * len),
+        Type::Record { name } => program
+            .record(name)
+            .map(|record| record.size)
+            .filter(|size| *size > 0),
+        Type::Enum { name } => {
+            let item = program.enum_named(name)?;
+            type_size(program, item.underlying)
+        }
+        Type::Named { canonical, .. } => type_size(program, *canonical),
+        Type::Void | Type::Unknown { .. } => None,
+    }
+}
+
 fn collect_mutable_borrows(program: &Program, block: &Block, names: &mut BTreeSet<String>) {
     for stmt in &block.stmts {
         collect_stmt_borrows(program, stmt, names);

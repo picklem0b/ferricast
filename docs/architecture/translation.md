@@ -240,6 +240,8 @@ Recursive functions translate directly. The report notes recursion depth risks; 
 | RAII (destructors on scope exit)                    | `Drop` plus scoping                                                        | Destruction order of locals matches C++ (reverse declaration)                                                                |
 | `std::move`                                         | By-value move                                                              | See 5.2                                                                                                                      |
 
+The build point `v1.3.17` implements the one-object half of the `malloc` row only: `T *p = malloc(sizeof(T))` is a `Box<T>`, `free(p)` is the drop at that statement, and the object is zero-initialized (`UB-005` note). A heap array, `calloc`, `realloc` and lending the pointer to a call are refused by name until the extent and ownership models land; the audit page lists the refusals.
+
 Allocation failure: `malloc` returning `NULL` is modeled by `assume_malloc_succeeds` (default `false`: the result is `Option` and unhandled null cases panic with a recorded `UB-006`-class site). `new` throwing `bad_alloc` is mapped per the exception rules (section 10.4); Rust's default allocation failure aborts, which is documented as a behavioral difference when the original catches `bad_alloc`.
 
 ---

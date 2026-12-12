@@ -175,3 +175,95 @@ fn mixed_operand_types_need_an_explicit_cast() {
     let errors = program.validate().expect_err("mixed operands must fail");
     assert!(errors.iter().any(|error| error.invariant == 7));
 }
+
+/// `malloc` and `free` have no definition in the translation unit, so they
+/// arrive as unresolved callees. The heap step lowers them itself, which means
+/// the validator has to admit the libc shape rather than refuse the name.
+#[test]
+fn libc_allocation_calls_pass_and_unknown_callees_do_not() {
+    let mut program = add_program();
+    let caller = ItemId::function("alloc");
+    let i32_ty = program.types.intern(Type::int(32, true, "int"));
+    let u64_ty = program.types.intern(Type::int(64, false, "unsigned long"));
+    let ptr_ty = program.types.intern(Type::Pointer {
+        pointee: i32_ty,
+        is_const: false,
+    });
+    let void_ty = program.types.intern(Type::Void);
+    let void_ptr = program.types.intern(Type::Pointer {
+        pointee: void_ty,
+        is_const: false,
+    });
+    let alloca = expr(
+        &caller,
+        0,
+        void_ptr,
+        ExprKind::Call {
+            callee: Callee::Unresolved("malloc".to_string()),
+            args: vec![expr(&caller, 1, u64_ty, ExprKind::IntLit(4))],
+        },
+    );
+    let cast = expr(
+        &caller,
+        2,
+        ptr_ty,
+        ExprKind::Cast {
+            to: ptr_ty,
+            expr: Box::new(alloca),
+            implicit: true,
+        },
+    );
+    let release = expr(
+        &caller,
+        3,
+        void_ty,
+        ExprKind::Call {
+            callee: Callee::Unresolved("free".to_string()),
+            args: vec![expr(&caller, 4, void_ptr, ExprKind::Local("p".to_string()))],
+        },
+    );
+    let decl = stmt(
+        &caller,
+        5,
+        StmtKind::Decl {
+            name: "p".to_string(),
+            ty: ptr_ty,
+            init: Some(cast),
+        },
+    );
+    let empty_body = stmt(&caller, 6, StmtKind::Empty);
+    let ret_ty = void_ty;
+    program.add_function(Function {
+        id: caller.clone(),
+        name: "alloc".to_string(),
+        linkage: Linkage::External,
+        signature: FnSig {
+            params: Vec::new(),
+            ret: ret_ty,
+            variadic: false,
+        },
+        body: Some(Block {
+            stmts: vec![decl, stmt(&caller, 7, StmtKind::Expr(release)), empty_body],
+        }),
+        provenance: source(),
+    });
+
+    program
+        .validate()
+        .expect("malloc and free are the heap step's own");
+
+    let body = program.functions.last_mut().expect("alloc").body.as_mut();
+    let body = body.expect("body");
+    let StmtKind::Expr(release) = &mut body.stmts[1].kind else {
+        panic!("expected the free statement");
+    };
+    let ExprKind::Call { callee, .. } = &mut release.kind else {
+        panic!("expected the call");
+    };
+    *callee = Callee::Unresolved("calloc".to_string());
+    let errors = program.validate().expect_err("calloc is outside the step");
+    assert!(errors.iter().any(|error| error.invariant == 4));
+    assert!(errors
+        .iter()
+        .any(|error| error.message.contains("needs the M2 heap model")));
+}

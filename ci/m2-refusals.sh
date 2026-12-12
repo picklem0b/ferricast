@@ -127,15 +127,86 @@ int zero(void) { int *p = 0; return *p; }
 C
 expect_refusal null_ptr "a pointer cast that changes the pointee needs the M2 ownership model"
 
-snippet malloc_free <<'C'
+# The heap step owns one object. A request whose size is not the pointee's
+# `sizeof` is a heap array, and the extent facts that would bound it are M2's
+# next step.
+snippet heap_array <<'C'
 #include <stdlib.h>
-int *alloc(int n) {
+int alloc(int n) {
     int *p = malloc(n * sizeof(int));
+    p[0] = 1;
     free(p);
     return 0;
 }
 C
-expect_refusal malloc_free "unresolved callee malloc cannot enter the M0 pipeline"
+expect_refusal heap_array 'a malloc whose size is not the pointee'"'"'s `sizeof` needs the M2 extent model'
+
+# A use after free is UB-003, which safe Rust cannot express at all.
+snippet use_after_free <<'C'
+#include <stdlib.h>
+int f(void) {
+    int *p = malloc(sizeof(int));
+    *p = 4;
+    free(p);
+    return *p;
+}
+C
+expect_refusal use_after_free "p is used after free, which is UB-003; safe Rust cannot express it"
+
+snippet double_free <<'C'
+#include <stdlib.h>
+int f(void) {
+    int *p = malloc(sizeof(int));
+    *p = 4;
+    free(p);
+    free(p);
+    return 0;
+}
+C
+expect_refusal double_free "p is freed twice; double free is UB-004, which the M2 ownership model rejects"
+
+# Lending an owner to a callee needs a lifetime the model does not carry yet.
+snippet free_param <<'C'
+#include <stdlib.h>
+void f(int *p) { free(p); }
+C
+expect_refusal free_param "freeing p, which is not a heap allocation, needs the M2 ownership model"
+
+snippet heap_to_call <<'C'
+#include <stdlib.h>
+int g(int *p) { return *p; }
+int f(void) {
+    int *p = malloc(sizeof(int));
+    *p = 4;
+    int r = g(p);
+    free(p);
+    return r;
+}
+C
+expect_refusal heap_to_call "p is a heap pointer passed to a call, which needs the M2 ownership model"
+
+snippet heap_assign <<'C'
+#include <stdlib.h>
+int f(void) {
+    int *p;
+    p = malloc(sizeof(int));
+    *p = 4;
+    free(p);
+    return 0;
+}
+C
+expect_refusal heap_assign 'malloc is translated only in a declaration, `T *p = malloc(sizeof(T))`'
+
+snippet calloc_heap <<'C'
+#include <stdlib.h>
+int f(void) {
+    int *p = calloc(1, sizeof(int));
+    *p = 4;
+    free(p);
+    return 0;
+}
+C
+expect_refusal calloc_heap "calloc needs the M2 heap model"
 
 snippet mut_global <<'C'
 int g;
