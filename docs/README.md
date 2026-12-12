@@ -39,6 +39,7 @@ Supporting documents:
 | [`audits/m1.md`](audits/m1.md)                                           | M1 audit: corpus, verification results and remaining limits |
 | [`audits/m2.md`](audits/m2.md)                                           | M2 audit in progress: build points, assumption and remaining work |
 | [`audits/m3.md`](audits/m3.md)                                           | M3 audit: report, gate, verification ladder, the mutation threshold and remaining work |
+| [`audits/m4.md`](audits/m4.md)                                           | M4 audit in progress: configuration conditions, macro classification and remaining work |
 
 ---
 

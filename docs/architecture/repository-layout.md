@@ -266,3 +266,4 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.3.15`            | M3: V4 gets a Miri test target with one test per V2 call, run when the host provides `cargo miri`. |
 | `v1.3.16`            | CI: a nightly `miri` job runs the V4 Miri check; the other jobs keep the pinned stable toolchain. |
 | `v1.3.17`            | M2 heap: `corpus/m2/heap`, one-object `malloc` as `Box`, `free` as drop, and the heap refusals in `ci/m2-refusals.sh`. |
+| `v1.4.0`             | M4 opens: the workspace version is 1.4.0 and the opening audit records the gap. |

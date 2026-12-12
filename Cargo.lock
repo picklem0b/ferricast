@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "recast-analysis"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "recast-ir",
  "serde",
@@ -217,7 +217,7 @@ dependencies = [
 
 [[package]]
 name = "recast-cli"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "clap",
  "recast-analysis",
@@ -233,7 +233,7 @@ dependencies = [
 
 [[package]]
 name = "recast-frontend"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "recast-ir",
  "recast-schema",
@@ -241,15 +241,15 @@ dependencies = [
 
 [[package]]
 name = "recast-interop"
-version = "1.3.0"
+version = "1.4.0"
 
 [[package]]
 name = "recast-ir"
-version = "1.3.0"
+version = "1.4.0"
 
 [[package]]
 name = "recast-orchestrator"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "recast-analysis",
  "recast-ir",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "recast-report"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -268,11 +268,11 @@ dependencies = [
 
 [[package]]
 name = "recast-rt"
-version = "1.3.0"
+version = "1.4.0"
 
 [[package]]
 name = "recast-schema"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -280,11 +280,11 @@ dependencies = [
 
 [[package]]
 name = "recast-testkit"
-version = "1.3.0"
+version = "1.4.0"
 
 [[package]]
 name = "recast-translate"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "recast-frontend",
  "recast-ir",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "recast-verify"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "recast-ir",
  "serde",
@@ -412,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "recast-frontend",
  "recast-schema",
