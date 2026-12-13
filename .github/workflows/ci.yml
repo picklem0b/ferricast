@@ -73,6 +73,9 @@ jobs:
       - name: M2 refusals
         run: bash ci/m2-refusals.sh
 
+      - name: M4 configuration
+        run: bash ci/m4-exit.sh
+
       - name: C++ refusals
         run: bash ci/cpp-refusals.sh
 
