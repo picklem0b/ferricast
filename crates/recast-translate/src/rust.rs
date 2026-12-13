@@ -399,28 +399,45 @@ pub enum Stmt {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Item {
     Struct {
+        /// `#[cfg(...)]` predicates the item exists under.
+        cfg: Vec<String>,
         docs: Vec<String>,
         name: String,
         fields: Vec<(String, String)>,
     },
     Const {
+        cfg: Vec<String>,
         name: String,
         ty: String,
         value: Expr,
     },
     /// A compile-time check that a `#[repr(C)]` struct has the C layout.
-    LayoutAssert { name: String, size: u64, align: u64 },
+    LayoutAssert {
+        cfg: Vec<String>,
+        name: String,
+        size: u64,
+        align: u64,
+    },
 }
 
 /// A function item.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fn {
+    /// `#[cfg(...)]` predicates the function exists under.
+    pub cfg: Vec<String>,
     pub docs: Vec<String>,
     pub name: String,
     pub public: bool,
     pub params: Vec<(String, String)>,
     pub ret: String,
     pub body: Vec<Stmt>,
+}
+
+/// Print the `#[cfg(...)]` attributes of an item.
+fn render_cfg(cfg: &[String], out: &mut String) {
+    for predicate in cfg {
+        let _ = writeln!(out, "#[cfg({predicate})]");
+    }
 }
 
 /// A whole generated file.
@@ -441,10 +458,16 @@ impl File {
         for item in &self.items {
             out.push('\n');
             match item {
-                Item::Struct { docs, name, fields } => {
+                Item::Struct {
+                    cfg,
+                    docs,
+                    name,
+                    fields,
+                } => {
                     for doc in docs {
                         let _ = writeln!(out, "/// {doc}");
                     }
+                    render_cfg(cfg, &mut out);
                     out.push_str("#[repr(C)]\n#[derive(Clone, Copy)]\n");
                     let _ = writeln!(out, "pub struct {name} {{");
                     for (field, ty) in fields {
@@ -452,14 +475,26 @@ impl File {
                     }
                     out.push_str("}\n");
                 }
-                Item::Const { name, ty, value } => {
+                Item::Const {
+                    cfg,
+                    name,
+                    ty,
+                    value,
+                } => {
+                    render_cfg(cfg, &mut out);
                     let _ = writeln!(
                         out,
                         "pub const {name}: {ty} = {};",
                         value.render_to_string()
                     );
                 }
-                Item::LayoutAssert { name, size, align } => {
+                Item::LayoutAssert {
+                    cfg,
+                    name,
+                    size,
+                    align,
+                } => {
+                    render_cfg(cfg, &mut out);
                     out.push_str("const _: () = {\n");
                     let _ = writeln!(
                         out,
@@ -488,6 +523,7 @@ impl Fn {
         for doc in &self.docs {
             let _ = writeln!(out, "/// {doc}");
         }
+        render_cfg(&self.cfg, out);
         let visibility = if self.public { "pub fn " } else { "fn " };
         let params = self
             .params

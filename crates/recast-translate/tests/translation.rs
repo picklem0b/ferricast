@@ -148,3 +148,73 @@ fn translation_is_deterministic() {
     let json = include_str!("../../../tests/fixtures/ast/sum.json");
     assert_eq!(source(json), source(json));
 }
+
+#[test]
+fn a_conditional_item_carries_its_cfg_attribute() {
+    use recast_ir::{
+        AtomKind, ConfigCondition, ExprKind, FnSig, Function, ItemId, Linkage, NodeId, Param,
+        Provenance, Span, Stmt, StmtKind, Target, Type,
+    };
+
+    let mut program = recast_ir::Program::new(Target::lp64("aarch64-unknown-linux-gnu"));
+    program.add_file("case.c");
+    let int = program.types.intern(Type::int(32, true, "int"));
+    let id = ItemId::function("gated");
+    let stmt = Stmt {
+        id: NodeId::new(id.clone(), 0),
+        kind: StmtKind::Return(Some(recast_ir::Expr {
+            id: NodeId::new(id.clone(), 1),
+            ty: int,
+            category: recast_ir::ValueCategory::PRValue,
+            kind: ExprKind::IntLit(7),
+            provenance: Provenance::source(Span::new("case.c", 4, 12)),
+        })),
+        provenance: Provenance::source(Span::new("case.c", 4, 5)),
+    };
+    program.add_function(Function {
+        id: id.clone(),
+        name: "gated".to_string(),
+        linkage: Linkage::External,
+        signature: FnSig {
+            params: vec![Param {
+                name: Some("value".to_string()),
+                ty: int,
+            }],
+            ret: int,
+            variadic: false,
+        },
+        body: Some(recast_ir::Block { stmts: vec![stmt] }),
+        provenance: Provenance::source(Span::new("case.c", 3, 5))
+            .with_config(ConfigCondition::atom("USE_FAST", AtomKind::Feature)),
+    });
+    program.set_defines(vec!["USE_FAST".to_string()]);
+    program.active_features = vec!["USE_FAST".to_string()];
+
+    let generated = translate(&program).expect("the program translates").source;
+    assert!(
+        generated.contains("#[cfg(feature = \"USE_FAST\")]"),
+        "{generated}"
+    );
+    assert!(
+        generated.contains("pub fn gated(_value: i32) -> i32"),
+        "{generated}"
+    );
+    compile(&generated).expect("generated Rust compiles");
+    assert_eq!(program.default_features(), vec!["USE_FAST".to_string()]);
+
+    // A platform atom uses the target tables instead of becoming a feature.
+    let mut platform = program.clone();
+    platform.functions[0].provenance.config =
+        ConfigCondition::atom("__linux__", AtomKind::Platform);
+    let generated = translate(&platform).expect("the program translates").source;
+    assert!(
+        generated.contains("#[cfg(target_os = \"linux\")]"),
+        "{generated}"
+    );
+
+    // A compiler atom has no cfg spelling, so it is refused by name.
+    let mut compiler = program.clone();
+    compiler.functions[0].provenance.config = ConfigCondition::atom("__GNUC__", AtomKind::Compiler);
+    let error = translate(&compiler).expect_err("a compiler atom is refused");
+    assert!(error.message.contains("__GNUC__"), "{error:?}");
+}

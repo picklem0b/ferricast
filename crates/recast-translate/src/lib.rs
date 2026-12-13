@@ -21,8 +21,8 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use recast_ir::{
-    is_size_t, slice_group, Block, Callee, Case, Expr, ExprKind, Function, Global, Linkage,
-    Program, RecordDef, RecordKind, Stmt, StmtKind, Type, TypeId,
+    is_size_t, slice_group, Block, Callee, Case, ConfigCondition, Expr, ExprKind, Function, Global,
+    Linkage, Program, RecordDef, RecordKind, Stmt, StmtKind, Type, TypeId,
 };
 use rust::{
     Expr as RExpr, File as RFile, Fn as RFn, Item as RItem, MatchArm, Pattern, Stmt as RStmt,
@@ -136,7 +136,9 @@ fn append_record(
                 .map_err(|message| TranslateError::new(&context, message))?,
         ));
     }
+    let cfg = cfg_for(&context, &record.provenance.config)?;
     file.items.push(RItem::Struct {
+        cfg: cfg.clone(),
         docs: vec![format!(
             "recast: translated from C struct {} (document 06 section 5.1)",
             record.name
@@ -146,6 +148,7 @@ fn append_record(
     });
     if record.size > 0 {
         file.items.push(RItem::LayoutAssert {
+            cfg,
             name: record.name.clone(),
             size: record.size,
             align: record.align,
@@ -189,11 +192,22 @@ fn append_global(
     };
     let value = translator.value(init, global.ty)?;
     file.items.push(RItem::Const {
+        cfg: cfg_for(&global.name, &global.provenance.config)?,
         name: global.name.clone(),
         ty,
         value,
     });
     Ok(())
+}
+
+/// The `#[cfg]` conditions of an item, refused by name when Rust cannot spell
+/// the condition the C build selected the item with.
+fn cfg_for(context: &str, condition: &ConfigCondition) -> Result<Vec<String>, TranslateError> {
+    match config::cfg_expression(condition) {
+        Ok(Some(predicate)) => Ok(vec![predicate]),
+        Ok(None) => Ok(Vec::new()),
+        Err(message) => Err(TranslateError::new(context, message)),
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -379,6 +393,7 @@ impl<'a> Translator<'a> {
         let body = self.body(source, value)?;
         let span = &function.provenance.span;
         Ok(RFn {
+            cfg: cfg_for(self.function, &function.provenance.config)?,
             docs: vec![format!(
                 "recast: translated from {}:{}",
                 span.file, span.line
