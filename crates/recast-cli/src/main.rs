@@ -547,6 +547,31 @@ fn write_findings(global: &Global, analysis: &recast_analysis::Analysis) -> Resu
     Ok(())
 }
 
+/// The `[features]` section of the generated manifest.
+///
+/// Every feature atom an item is selected by becomes a Cargo feature. The
+/// features the export defined are the default set, because the translated
+/// items were compiled under exactly that configuration; the rest are declared
+/// so the crate can be built for another one.
+fn features_section(program: &recast_ir::Program) -> String {
+    let features = program.features();
+    if features.is_empty() {
+        return String::new();
+    }
+    let defaults = program.default_features();
+    let mut section = String::from("[features]\n");
+    let listed = defaults
+        .iter()
+        .map(|feature| format!("\"{feature}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    section.push_str(&format!("default = [{listed}]\n"));
+    for feature in features {
+        section.push_str(&format!("{feature} = []\n"));
+    }
+    section
+}
+
 fn translate_command(global: &Global) -> Result<u8, CliError> {
     let (program, files) = load_program(global)?;
     write_tir(global, &program)?;
@@ -560,7 +585,7 @@ fn translate_command(global: &Global) -> Result<u8, CliError> {
     })?;
     let package =
         read_project_name(&global.config).unwrap_or_else(|| "recast-generated".to_string());
-    let manifest = format!(
+    let mut manifest = format!(
         "\
 [package]
 name = \"{package}\"
@@ -573,9 +598,13 @@ path = \"src/lib.rs\"
 [profile.release]
 overflow-checks = true
 
-[workspace]
-"
+[workspace]\n"
     );
+    let features = features_section(&program);
+    if !features.is_empty() {
+        manifest.push('\n');
+        manifest.push_str(&features);
+    }
     std::fs::write(crate_dir.join("Cargo.toml"), manifest).map_err(|error| {
         CliError::input(format!(
             "cannot write {}: {error}",
