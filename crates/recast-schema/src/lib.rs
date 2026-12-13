@@ -19,6 +19,11 @@ pub struct Ast {
     pub schema: String,
     pub target: Target,
     pub translation_units: Vec<TranslationUnit>,
+    /// Macro names that were defined by this export: the ones the command
+    /// line defined and the ones the source defined. They name the
+    /// configuration the export was built for. Sorted, without duplicates.
+    #[serde(default)]
+    pub defines: Vec<String>,
 }
 
 /// Target facts that decide integer widths and pointer layout.
@@ -47,6 +52,43 @@ pub struct TranslationUnit {
     pub enums: Vec<EnumDef>,
     #[serde(default)]
     pub globals: Vec<Global>,
+    /// Macro definitions the exporter saw in this file.
+    #[serde(default)]
+    pub macros: Vec<MacroDef>,
+    /// The line ranges each conditional-compilation branch covers, with the
+    /// condition that selected them. An item is selected by the smallest
+    /// region containing its line.
+    #[serde(default)]
+    pub conditional_regions: Vec<ConditionalRegion>,
+}
+
+/// One `#define` the exporter saw in the main file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MacroDef {
+    pub name: String,
+    /// `Some` for a function-like macro, holding its parameter names in
+    /// order. `None` for an object-like macro.
+    #[serde(default)]
+    pub params: Option<Vec<String>>,
+    /// The replacement list as written, without the macro name. Empty for a
+    /// macro with no replacement list, which is a feature toggle or an
+    /// include guard.
+    #[serde(default)]
+    pub body: String,
+    pub span: Span,
+}
+
+/// One branch of one conditional directive: the lines between the directive
+/// that opened it and the directive that closed or changed it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConditionalRegion {
+    /// First line covered by the branch.
+    pub start_line: u32,
+    /// Last line covered by the branch.
+    pub end_line: u32,
+    /// The branch's activation condition in preprocessor syntax, for example
+    /// `defined(USE_FAST)` or `!defined(DEBUG)`.
+    pub condition: String,
 }
 
 /// Whether a record's fields occupy separate offsets (`struct`) or one
@@ -889,11 +931,14 @@ mod tests {
                 char_signed: true,
                 endian: "little".to_string(),
             },
+            defines: Vec::new(),
             translation_units: vec![TranslationUnit {
                 file: "add.c".to_string(),
                 records: Vec::new(),
                 enums: Vec::new(),
                 globals: Vec::new(),
+                macros: Vec::new(),
+                conditional_regions: Vec::new(),
                 functions: vec![Function {
                     name: "add".to_string(),
                     linkage: "external".to_string(),

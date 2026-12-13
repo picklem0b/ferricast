@@ -445,12 +445,14 @@ fn export(global: &Global) -> Result<u8, CliError> {
         CliError::input(format!("cannot create {}: {error}", ast_dir.display()))
     })?;
     let units = ast.translation_units.len();
+    let defines = ast.defines.clone();
     for unit in ast.translation_units {
         let name = stable_name(&unit.file);
         let document = Ast {
             schema: SCHEMA_NAME.to_string(),
             target: ast.target.clone(),
             translation_units: vec![unit],
+            defines: defines.clone(),
         };
         let path = ast_dir.join(format!("{name}.tast"));
         let text = document
@@ -1192,6 +1194,7 @@ fn load_program(global: &Global) -> Result<(Program, usize), CliError> {
     let mut target = None;
     let mut units = Vec::new();
     let mut names = BTreeSet::new();
+    let mut defines = BTreeSet::new();
     for path in &paths {
         let text = std::fs::read_to_string(path)
             .map_err(|error| CliError::input(format!("cannot read {}: {error}", path.display())))?;
@@ -1207,6 +1210,7 @@ fn load_program(global: &Global) -> Result<(Program, usize), CliError> {
             Some(_) => {}
             None => target = Some(ast.target.clone()),
         }
+        defines.extend(ast.defines.iter().cloned());
         for unit in ast.translation_units {
             for function in &unit.functions {
                 if !names.insert(function.name.clone()) {
@@ -1224,6 +1228,7 @@ fn load_program(global: &Global) -> Result<(Program, usize), CliError> {
         schema: SCHEMA_NAME.to_string(),
         target: target.expect("at least one export"),
         translation_units: units,
+        defines: defines.into_iter().collect(),
     };
     merged
         .validate()
