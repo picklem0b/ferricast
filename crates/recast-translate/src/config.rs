@@ -5,7 +5,7 @@
 //! and compiler and value atoms are refused by name because Rust has no
 //! predicate for them.
 
-use recast_ir::{platform_cfg, AtomKind, ConfigCondition};
+use recast_ir::{feature_name, platform_cfg, AtomKind, ConfigCondition};
 
 /// The `cfg` predicate an item exists under, or `None` when it exists in every
 /// configuration. A condition Rust cannot express is an error naming the atom.
@@ -18,7 +18,7 @@ pub fn cfg_expression(condition: &ConfigCondition) -> Result<Option<String>, Str
                 .to_string(),
         ),
         ConfigCondition::Atom(atom) => match atom.kind {
-            AtomKind::Feature => Ok(Some(format!("feature = \"{}\"", atom.name))),
+            AtomKind::Feature => Ok(Some(format!("feature = \"{}\"", feature_name(&atom.name)))),
             AtomKind::Platform => platform_cfg(&atom.name).map_or_else(
                 || {
                     Err(format!(
@@ -96,11 +96,11 @@ mod tests {
     fn features_become_cargo_features() {
         assert_eq!(
             cfg_expression(&feature("USE_FAST")),
-            Ok(Some("feature = \"USE_FAST\"".to_string()))
+            Ok(Some("feature = \"use_fast\"".to_string()))
         );
         assert_eq!(
             cfg_expression(&ConfigCondition::negate(feature("DEBUG"))),
-            Ok(Some("not(feature = \"DEBUG\")".to_string()))
+            Ok(Some("not(feature = \"debug\")".to_string()))
         );
     }
 

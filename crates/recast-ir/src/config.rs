@@ -73,6 +73,13 @@ pub enum ConfigCondition {
     Any(Vec<ConfigCondition>),
 }
 
+/// The Cargo feature a feature atom becomes: the C name in lower case, which is
+/// the spelling document 06 section 13 uses for the generated manifest
+/// (`use_fast = []`). Atom names stay in their C spelling everywhere else.
+pub fn feature_name(name: &str) -> String {
+    name.to_ascii_lowercase()
+}
+
 /// The Rust `cfg` predicate a platform atom maps to (document 05 section 6.3),
 /// or `None` when recast has no mapping for it yet.
 ///

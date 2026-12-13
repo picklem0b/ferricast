@@ -152,11 +152,11 @@ fn a_conditional_region_becomes_a_condition_on_the_item() {
         recast_ir::AtomKind::Feature
     );
 
-    assert_eq!(program.features(), vec!["USE_FAST".to_string()]);
+    assert_eq!(program.features(), vec!["use_fast".to_string()]);
     assert_eq!(program.defines, vec!["USE_FAST".to_string()]);
     assert_eq!(
         program.default_features(),
-        vec!["USE_FAST".to_string()],
+        vec!["use_fast".to_string()],
         "a defined feature is on by default"
     );
 }
@@ -167,7 +167,7 @@ fn an_undefined_feature_is_off_by_default() {
 
     let gated = program.function_named("gated").expect("gated lowered");
     assert_eq!(gated.provenance.config.render(), "USE_FAST");
-    assert_eq!(program.features(), vec!["USE_FAST".to_string()]);
+    assert_eq!(program.features(), vec!["use_fast".to_string()]);
     assert!(
         program.default_features().is_empty(),
         "the export did not define USE_FAST, so the crate must not enable it"

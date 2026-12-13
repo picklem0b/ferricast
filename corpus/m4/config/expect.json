@@ -1,8 +1,8 @@
 {
   "contains": [
     "pub const LIMIT: i32 = 1000;",
-    "#[cfg(feature = \"USE_FAST\")]",
-    "#[cfg(not(feature = \"TRACE\"))]",
+    "#[cfg(feature = \"use_fast\")]",
+    "#[cfg(not(feature = \"trace\"))]",
     "#[cfg(target_os = \"linux\")]",
     "pub fn clamp(value: i32) -> i32"
   ],
@@ -12,8 +12,8 @@
   ],
   "manifest_contains": [
     "[features]",
-    "default = [\"USE_FAST\"]",
-    "USE_FAST = []",
-    "TRACE = []"
+    "default = [\"use_fast\"]",
+    "use_fast = []",
+    "trace = []"
   ]
 }

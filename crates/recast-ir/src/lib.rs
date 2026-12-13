@@ -12,7 +12,9 @@ pub mod slice;
 pub mod types;
 pub mod validate;
 
-pub use config::{is_compiler_atom, platform_cfg, AtomKind, ConfigAtom, ConfigCondition};
+pub use config::{
+    feature_name, is_compiler_atom, platform_cfg, AtomKind, ConfigAtom, ConfigCondition,
+};
 pub use dump::dump;
 pub use id::{ItemId, NodeId, TypeId};
 pub use program::{

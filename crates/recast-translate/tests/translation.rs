@@ -192,7 +192,7 @@ fn a_conditional_item_carries_its_cfg_attribute() {
 
     let generated = translate(&program).expect("the program translates").source;
     assert!(
-        generated.contains("#[cfg(feature = \"USE_FAST\")]"),
+        generated.contains("#[cfg(feature = \"use_fast\")]"),
         "{generated}"
     );
     assert!(
@@ -200,7 +200,7 @@ fn a_conditional_item_carries_its_cfg_attribute() {
         "{generated}"
     );
     compile(&generated).expect("generated Rust compiles");
-    assert_eq!(program.default_features(), vec!["USE_FAST".to_string()]);
+    assert_eq!(program.default_features(), vec!["use_fast".to_string()]);
 
     // A platform atom uses the target tables instead of becoming a feature.
     let mut platform = program.clone();

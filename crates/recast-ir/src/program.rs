@@ -422,11 +422,15 @@ impl Program {
         self.defines = names;
     }
 
-    /// Every feature atom any item of the program is selected by, sorted.
+    /// Every Cargo feature any item of the program is selected by, sorted.
     pub fn features(&self) -> Vec<String> {
         let mut features = Vec::new();
         for item in self.configurations() {
-            features.extend(item.features());
+            features.extend(
+                item.features()
+                    .into_iter()
+                    .map(|name| crate::feature_name(&name)),
+            );
         }
         features.sort_unstable();
         features.dedup();
@@ -436,9 +440,14 @@ impl Program {
     /// The features that are enabled by the exported configuration: the ones
     /// the build defined, kept only when some item is selected by them.
     pub fn default_features(&self) -> Vec<String> {
+        let enabled: Vec<String> = self
+            .active_features
+            .iter()
+            .map(|name| crate::feature_name(name))
+            .collect();
         self.features()
             .into_iter()
-            .filter(|feature| self.active_features.contains(feature))
+            .filter(|feature| enabled.contains(feature))
             .collect()
     }
 

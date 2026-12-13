@@ -294,3 +294,4 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.4.26`            | M4: a conditional directive inside a function body is refused by name instead of losing the branch. |
 | `v1.4.27`            | M4: `#if VERSION` on a literal macro is a value atom, refused instead of emitted as a feature. |
 | `v1.4.28`            | M4: a macro redefined after `#undef` exports the definition in force, not a duplicate. |
+| `v1.4.29`            | M4: feature atoms become lower-case Cargo features (`use_fast`), per document 06. |

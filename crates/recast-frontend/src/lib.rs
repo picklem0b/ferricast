@@ -139,12 +139,7 @@ pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
             enabled.insert(definition.name.clone());
         }
     }
-    lowerer.program.active_features = lowerer
-        .program
-        .features()
-        .into_iter()
-        .filter(|feature| enabled.contains(feature))
-        .collect();
+    lowerer.program.active_features = enabled.into_iter().collect();
 
     Ok(lowerer.program)
 }
