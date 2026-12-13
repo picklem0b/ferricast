@@ -4,6 +4,7 @@
 //! pointer types, structured statements and expressions. Later milestones add
 //! records, enums, macros and analysis fact tables without changing these IDs.
 
+use crate::config::ConfigCondition;
 use crate::id::{ItemId, NodeId, TypeId};
 use crate::types::TypeTable;
 use crate::validate::ValidationError;
@@ -42,11 +43,14 @@ impl Span {
     }
 }
 
-/// Where a node came from.
+/// Where a node came from, and the configuration that selected it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Provenance {
     pub span: Span,
     pub synthesized: bool,
+    /// The condition under which the node exists. `Always` for a node that is
+    /// not inside a conditional compilation region.
+    pub config: ConfigCondition,
 }
 
 impl Provenance {
@@ -55,6 +59,7 @@ impl Provenance {
         Self {
             span,
             synthesized: false,
+            config: ConfigCondition::Always,
         }
     }
 
@@ -63,7 +68,19 @@ impl Provenance {
         Self {
             span: Span::synthesized(),
             synthesized: true,
+            config: ConfigCondition::Always,
         }
+    }
+
+    /// Attach the configuration condition that selected this node.
+    pub fn with_config(mut self, config: ConfigCondition) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Whether the node exists in every configuration.
+    pub fn is_unconditional(&self) -> bool {
+        self.config.is_always()
     }
 }
 
