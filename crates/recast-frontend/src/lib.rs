@@ -212,14 +212,24 @@ fn regions_for(unit: &schema::TranslationUnit) -> Result<Vec<Region>, FrontendEr
         .filter(|name| preprocess::is_include_guard(name))
         .collect();
 
+    // A bare atom that names a literal macro is a value test (`#if VERSION`),
+    // not a defined-or-not switch; `defined(VERSION)` keeps its own reading.
+    let values: BTreeSet<String> = unit
+        .macros
+        .iter()
+        .filter(|definition| preprocess::constant(definition).is_some())
+        .map(|definition| definition.name.clone())
+        .collect();
+
     let mut regions = Vec::with_capacity(unit.conditional_regions.len());
     for (index, region) in unit.conditional_regions.iter().enumerate() {
-        let parsed = preprocess::parse_condition(&region.condition).map_err(|message| {
-            FrontendError::new(
-                format!("{}:conditional_regions[{index}]", unit.file),
-                message,
-            )
-        })?;
+        let parsed =
+            preprocess::parse_condition_with(&region.condition, &values).map_err(|message| {
+                FrontendError::new(
+                    format!("{}:conditional_regions[{index}]", unit.file),
+                    message,
+                )
+            })?;
         let condition = strip_guards(parsed, &guards);
         if condition.is_always() {
             // The region wrapped the file in an include guard, which is
@@ -263,6 +273,112 @@ fn strip_guards(condition: ConfigCondition, guards: &BTreeSet<&str>) -> ConfigCo
                 .collect(),
         ),
         other => other,
+    }
+}
+
+/// Refuse a conditional directive that covers part of a function body.
+///
+/// The exporter reads the program Clang selected, so only the active branch of
+/// a body-level `#if` is in the AST. Attaching the function's own condition
+/// would silently translate that one branch as unconditional, which is exactly
+/// the "preprocessed program" M4 exists to remove. Until statement-level
+/// conditions have a TIR form, such a function is refused by name.
+fn refuse_statement_conditions(
+    function: &Function,
+    regions: &[Region],
+) -> Result<(), FrontendError> {
+    let Some(body) = &function.body else {
+        return Ok(());
+    };
+    let declaration_line = function.provenance.span.line;
+    let mut lines = Vec::new();
+    for statement in &body.stmts {
+        collect_statement_lines(statement, &mut lines);
+    }
+    for line in lines {
+        for region in regions {
+            let inside = line >= region.start_line && line <= region.end_line;
+            let declaration_inside =
+                declaration_line >= region.start_line && declaration_line <= region.end_line;
+            if inside && !declaration_inside {
+                return Err(FrontendError::new(
+                    format!("functions[{}]", function.name),
+                    format!(
+                        "a conditional directive covers line {line} inside the body; \
+                         statement-level conditions are not translated yet, so the branch \
+                         would be lost. Move the directive outside the function"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The source lines a statement and its immediate children occupy.
+fn collect_statement_lines(statement: &Stmt, out: &mut Vec<u32>) {
+    out.push(statement.provenance.span.line);
+    match &statement.kind {
+        StmtKind::Decl { init, .. } => {
+            if let Some(value) = init {
+                out.push(value.provenance.span.line);
+            }
+        }
+        StmtKind::Expr(expr) => out.push(expr.provenance.span.line),
+        StmtKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            out.push(cond.provenance.span.line);
+            collect_block_lines(then_branch, out);
+            if let Some(otherwise) = else_branch {
+                collect_block_lines(otherwise, out);
+            }
+        }
+        StmtKind::While { cond, body } => {
+            out.push(cond.provenance.span.line);
+            collect_block_lines(body, out);
+        }
+        StmtKind::For {
+            init,
+            cond,
+            step,
+            body,
+        } => {
+            if let Some(initial) = init {
+                collect_statement_lines(initial, out);
+            }
+            if let Some(condition) = cond {
+                out.push(condition.provenance.span.line);
+            }
+            if let Some(step) = step {
+                out.push(step.provenance.span.line);
+            }
+            collect_block_lines(body, out);
+        }
+        StmtKind::DoWhile { body, cond } => {
+            collect_block_lines(body, out);
+            out.push(cond.provenance.span.line);
+        }
+        StmtKind::Switch { scrutinee, cases } => {
+            out.push(scrutinee.provenance.span.line);
+            for case in cases {
+                collect_block_lines(&case.body, out);
+            }
+        }
+        StmtKind::Return(value) => {
+            if let Some(value) = value {
+                out.push(value.provenance.span.line);
+            }
+        }
+        StmtKind::Break | StmtKind::Continue | StmtKind::Empty => {}
+    }
+}
+
+fn collect_block_lines(block: &Block, out: &mut Vec<u32>) {
+    for statement in &block.stmts {
+        collect_statement_lines(statement, out);
     }
 }
 
@@ -489,7 +605,7 @@ impl Lowerer {
             None => None,
         };
 
-        Ok(Function {
+        let lowered = Function {
             id: id.clone(),
             name: function.name.clone(),
             linkage,
@@ -500,7 +616,9 @@ impl Lowerer {
             },
             body,
             provenance: Provenance::source(span).with_config(config),
-        })
+        };
+        refuse_statement_conditions(&lowered, &self.regions)?;
+        Ok(lowered)
     }
 
     fn lower_type(&mut self, ty: &schema::Ty) -> TypeId {

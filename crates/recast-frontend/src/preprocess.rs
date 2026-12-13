@@ -12,6 +12,8 @@
 //! condition recast did not understand would select code in configurations the
 //! C build never compiled.
 
+use std::collections::BTreeSet;
+
 use recast_ir::{is_compiler_atom, platform_cfg, AtomKind, ConfigCondition};
 use recast_schema as schema;
 
@@ -302,11 +304,25 @@ fn parse_constant(text: &str) -> Option<MacroConstant> {
 /// `text` is preprocessor syntax as the exporter recorded it, for example
 /// `defined(USE_FAST)` or `!defined(DEBUG) && (VERSION)`.
 pub fn parse_condition(text: &str) -> Result<ConfigCondition, String> {
+    parse_condition_with(text, &BTreeSet::new())
+}
+
+/// Parse a condition, classifying a bare atom that names a literal macro as a
+/// value atom.
+///
+/// `#if VERSION` tests the value of `VERSION`, not whether it is defined, so a
+/// name that is a literal macro is a value atom and cannot become a Cargo
+/// feature. A `defined(VERSION)` test keeps its definedness classification.
+pub fn parse_condition_with(
+    text: &str,
+    values: &BTreeSet<String>,
+) -> Result<ConfigCondition, String> {
     let tokens = tokenize(text)?;
     let mut parser = Parser {
         tokens: &tokens,
         position: 0,
         source: text,
+        values,
     };
     let condition = parser.parse_or()?;
     if parser.position != tokens.len() {
@@ -320,10 +336,16 @@ pub fn parse_condition(text: &str) -> Result<ConfigCondition, String> {
 
 /// Classify one atom of a condition.
 pub fn classify_atom(name: &str) -> AtomKind {
+    classify_atom_with(name, &BTreeSet::new())
+}
+
+fn classify_atom_with(name: &str, values: &BTreeSet<String>) -> AtomKind {
     if is_compiler_atom(name) {
         AtomKind::Compiler
     } else if platform_cfg(name).is_some() {
         AtomKind::Platform
+    } else if values.contains(name) {
+        AtomKind::Value
     } else {
         AtomKind::Feature
     }
@@ -412,6 +434,7 @@ struct Parser<'a> {
     tokens: &'a [Token],
     position: usize,
     source: &'a str,
+    values: &'a BTreeSet<String>,
 }
 
 impl Parser<'_> {
@@ -464,7 +487,10 @@ impl Parser<'_> {
                         self.source
                     ));
                 }
-                Ok(ConfigCondition::atom(name.clone(), classify_atom(&name)))
+                Ok(ConfigCondition::atom(
+                    name.clone(),
+                    classify_atom_with(&name, self.values),
+                ))
             }
             Token::Defined => {
                 let parenthesized = self.peek() == Some(&Token::Open);

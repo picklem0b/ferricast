@@ -291,3 +291,4 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.4.23`            | M4: CI runs `ci/m4-exit.sh`. |
 | `v1.4.24`            | M4: the unused configuration helpers are removed. |
 | `v1.4.25`            | M4: the audit, README and layout pages record the series. |
+| `v1.4.26`            | M4: a conditional directive inside a function body is refused by name instead of losing the branch. |
