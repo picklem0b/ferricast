@@ -131,6 +131,21 @@ pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
         lowerer.program.add_function(function);
     }
 
+    // A feature atom is active when the exported configuration defined it:
+    // either on the command line or in the source the exporter read.
+    let mut enabled: BTreeSet<String> = ast.defines.iter().cloned().collect();
+    for unit in &ast.translation_units {
+        for definition in &unit.macros {
+            enabled.insert(definition.name.clone());
+        }
+    }
+    lowerer.program.active_features = lowerer
+        .program
+        .features()
+        .into_iter()
+        .filter(|feature| enabled.contains(feature))
+        .collect();
+
     Ok(lowerer.program)
 }
 
