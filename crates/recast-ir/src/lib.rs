@@ -4,6 +4,7 @@
 //! item and node carries a stable identifier, and every expression carries a
 //! type and a value category.
 
+pub mod config;
 pub mod dump;
 pub mod id;
 pub mod program;
@@ -11,6 +12,7 @@ pub mod slice;
 pub mod types;
 pub mod validate;
 
+pub use config::{AtomKind, ConfigAtom, ConfigCondition};
 pub use dump::dump;
 pub use id::{ItemId, NodeId, TypeId};
 pub use program::{
