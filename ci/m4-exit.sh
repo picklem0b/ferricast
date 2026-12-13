@@ -240,6 +240,52 @@ refuse "compiler-atom" "$work/compiler.c" translate "compiler atom"
 refuse "statement-condition" "$work/statement.c" translate "statement-level condition"
 refuse "value-atom-bare" "$work/value-bare.c" translate "value atom"
 
+# A macro redefined after #undef is one definition, the one in force, not a
+# duplicate the schema rejects.
+cat >"$work/redefine.c" <<'EOF'
+#define LIMIT 1
+#undef LIMIT
+#define LIMIT 2
+int get(void) { return LIMIT; }
+EOF
+dir=$(mktemp -d "$work/redefine-XXXXXX")
+mkdir -p "$dir/out/ast"
+python3 - "$dir" "$work/redefine.c" <<'PY'
+import json
+import os
+import sys
+
+directory, source = sys.argv[1], sys.argv[2]
+command = {
+    "directory": directory,
+    "file": source,
+    "command": f"clang -std=c11 -c {source} -o {os.path.join(directory, 'case.o')}",
+}
+with open(os.path.join(directory, "compile_commands.json"), "w", encoding="utf-8") as handle:
+    json.dump([command], handle, indent=2)
+PY
+if ! "$recast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
+    --out "$dir/out" >/dev/null 2>&1; then
+  echo "FAIL redefine: export" >&2
+  failures=$((failures + 1))
+elif ! python3 - "$dir" <<'PY'
+import glob
+import json
+import sys
+
+(path,) = glob.glob(sys.argv[1] + "/out/ast/*.tast")
+document = json.load(open(path))
+macros = document["translation_units"][0]["macros"]
+keep = [item for item in macros if item["name"] == "LIMIT"]
+sys.exit(0 if len(keep) == 1 and keep[0]["body"] == "2" else 1)
+PY
+then
+  echo "FAIL redefine: the export does not keep the last definition" >&2
+  failures=$((failures + 1))
+else
+  echo "pass redefine: the last definition after #undef is the one exported"
+fi
+
 if ((failures > 0)); then
   echo "$failures M4 check(s) failed" >&2
   exit 1

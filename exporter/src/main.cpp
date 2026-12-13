@@ -675,6 +675,19 @@ std::string negation(const std::string &condition) {
 /// selected it, so the frontend can give every item the condition under which
 /// it exists. Regions nest: the innermost region wins for a line, and its
 /// condition already contains the conditions around it.
+/// Drop the entry a macro name already has, so the export keeps the
+/// definition in force when the file is read to the end. A macro can be
+/// redefined after `#undef`, and the schema rejects duplicate names.
+void forget_macro(PreprocessorFacts &facts, const std::string &name) {
+  auto &macros = facts.macros;
+  macros.erase(std::remove_if(macros.begin(), macros.end(),
+                              [&](const Object &item) {
+                                return item.getString("name").value_or("") ==
+                                       name;
+                              }),
+               macros.end());
+}
+
 class PreprocessorCollector : public clang::PPCallbacks {
 public:
   PreprocessorCollector(clang::ASTContext &context, PreprocessorFacts &facts)
@@ -747,7 +760,22 @@ public:
     }
     node["body"] = body;
     node["span"] = span_json(location, context);
+    forget_macro(facts, name);
     facts.macros.push_back(std::move(node));
+  }
+
+  /// A macro that the file undefines is no longer part of the configuration it
+  /// leaves behind, so its definition and its name stop being exported.
+  void MacroUndefined(const clang::Token &name_token,
+                      const clang::MacroDefinition &,
+                      const clang::MacroDirective *) override {
+    std::string name = name_token.getIdentifierInfo() != nullptr
+                           ? name_token.getIdentifierInfo()->getName().str()
+                           : token_spelling(name_token);
+    forget_macro(facts, name);
+    facts.defines.erase(
+        std::remove(facts.defines.begin(), facts.defines.end(), name),
+        facts.defines.end());
   }
 
   void If(clang::SourceLocation location, clang::SourceRange range,
