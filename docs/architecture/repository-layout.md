@@ -266,4 +266,28 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.3.15`            | M3: V4 gets a Miri test target with one test per V2 call, run when the host provides `cargo miri`. |
 | `v1.3.16`            | CI: a nightly `miri` job runs the V4 Miri check; the other jobs keep the pinned stable toolchain. |
 | `v1.3.17`            | M2 heap: `corpus/m2/heap`, one-object `malloc` as `Box`, `free` as drop, and the heap refusals in `ci/m2-refusals.sh`. |
-| `v1.4.0`             | M4 opens: the workspace version is 1.4.0 and the opening audit records the gap. |
+| `v1.4.1`            | M4: the exporter reports macros and the defined names. |
+| `v1.4.2`            | M4: the exporter reports conditional regions. |
+| `v1.4.3`            | M4: the schema carries macros, regions and defines; the CLI keeps them. |
+| `v1.4.4`            | M4: the schema validates macros, regions and defines. |
+| `v1.4.5`            | M4: `ConfigCondition` models a condition as a formula over atoms. |
+| `v1.4.6`            | M4: the platform table and compiler list live beside the classification. |
+| `v1.4.7`            | M4: every item carries the condition that selected it. |
+| `v1.4.8`            | M4: `Program` records the defines and aggregates the conditions. |
+| `v1.4.9`            | M4: the dump prints the cfg line of a conditional item. |
+| `v1.4.10`            | M4: `preprocess` classifies macros with the document 05 taxonomy. |
+| `v1.4.11`            | M4: the constant parser keeps the value and C type of a macro. |
+| `v1.4.12`            | M4: the condition parser builds a formula of classified atoms. |
+| `v1.4.13`            | M4: items are selected by their innermost conditional region. |
+| `v1.4.14`            | M4: object-like literal macros become `const` items. |
+| `v1.4.15`            | M4: the frontend records the enabled feature atoms. |
+| `v1.4.16`            | M4: a condition maps to a `cfg` predicate or is refused by name. |
+| `v1.4.17`            | M4: `#[cfg]` attributes are rendered on every conditional item. |
+| `v1.4.18`            | M4: the manifest declares `[features]` with the exported defaults. |
+| `v1.4.19`            | M4: V4 compiles the crate with `--cfg feature`. |
+| `v1.4.20`            | M4: the C build and sanitizers use the exported `-D` defines. |
+| `v1.4.21`            | M4: `corpus/m4/config` pins the three configuration shapes. |
+| `v1.4.22`            | M4: `ci/m4-exit.sh` checks the configuration end to end. |
+| `v1.4.23`            | M4: CI runs `ci/m4-exit.sh`. |
+| `v1.4.24`            | M4: the unused configuration helpers are removed. |
+| `v1.4.25`            | M4: the audit, README and layout pages record the series. |
