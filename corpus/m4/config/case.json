@@ -1,0 +1,33 @@
+{
+  "schema": "recast-case/1",
+  "calls": [
+    {
+      "function": "clamp",
+      "args": [500]
+    },
+    {
+      "function": "clamp",
+      "args": [5000]
+    },
+    {
+      "function": "clamp",
+      "args": [-5000]
+    },
+    {
+      "function": "scale",
+      "args": [7]
+    },
+    {
+      "function": "scale",
+      "args": [-4]
+    },
+    {
+      "function": "traced",
+      "args": [7]
+    },
+    {
+      "function": "platform_marker",
+      "args": []
+    }
+  ]
+}

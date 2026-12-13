@@ -1,0 +1,19 @@
+{
+  "contains": [
+    "pub const LIMIT: i32 = 1000;",
+    "#[cfg(feature = \"USE_FAST\")]",
+    "#[cfg(not(feature = \"TRACE\"))]",
+    "#[cfg(target_os = \"linux\")]",
+    "pub fn clamp(value: i32) -> i32"
+  ],
+  "absent": [
+    "#[cfg(feature = \"CONFIG_H\")]",
+    "feature = \"CONFIG_H\""
+  ],
+  "manifest_contains": [
+    "[features]",
+    "default = [\"USE_FAST\"]",
+    "USE_FAST = []",
+    "TRACE = []"
+  ]
+}
