@@ -12,6 +12,7 @@
 //! condition recast did not understand would select code in configurations the
 //! C build never compiled.
 
+use recast_ir::{is_compiler_atom, platform_cfg, AtomKind, ConfigCondition};
 use recast_schema as schema;
 
 /// How a macro is used, which decides its Rust target (document 05 section 7.1).
@@ -316,6 +317,241 @@ fn parse_constant(text: &str) -> Option<MacroConstant> {
     })
 }
 
+/// Parse one region condition into a TIR condition.
+///
+/// `text` is preprocessor syntax as the exporter recorded it, for example
+/// `defined(USE_FAST)` or `!defined(DEBUG) && (VERSION)`.
+pub fn parse_condition(text: &str) -> Result<ConfigCondition, String> {
+    let tokens = tokenize(text)?;
+    let mut parser = Parser {
+        tokens: &tokens,
+        position: 0,
+        source: text,
+    };
+    let condition = parser.parse_or()?;
+    if parser.position != tokens.len() {
+        return Err(format!(
+            "condition `{text}` has trailing `{}`",
+            parser.describe(parser.position)
+        ));
+    }
+    Ok(condition)
+}
+
+/// Classify one atom of a condition.
+pub fn classify_atom(name: &str) -> AtomKind {
+    if is_compiler_atom(name) {
+        AtomKind::Compiler
+    } else if platform_cfg(name).is_some() {
+        AtomKind::Platform
+    } else {
+        AtomKind::Feature
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Token {
+    Ident(String),
+    Number(String),
+    Defined,
+    Not,
+    And,
+    Or,
+    Open,
+    Close,
+    Other(char),
+}
+
+fn tokenize(text: &str) -> Result<Vec<Token>, String> {
+    let mut tokens = Vec::new();
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            ' ' | '\t' | '\r' | '\n' => {}
+            '(' => tokens.push(Token::Open),
+            ')' => tokens.push(Token::Close),
+            '!' => {
+                if characters.peek() == Some(&'=') {
+                    characters.next();
+                    tokens.push(Token::Other('≠'));
+                } else {
+                    tokens.push(Token::Not);
+                }
+            }
+            '&' => {
+                if characters.peek() == Some(&'&') {
+                    characters.next();
+                    tokens.push(Token::And);
+                } else {
+                    tokens.push(Token::Other('&'));
+                }
+            }
+            '|' => {
+                if characters.peek() == Some(&'|') {
+                    characters.next();
+                    tokens.push(Token::Or);
+                } else {
+                    tokens.push(Token::Other('|'));
+                }
+            }
+            character if character.is_ascii_alphabetic() || character == '_' => {
+                let mut name = String::from(character);
+                while let Some(next) = characters.peek() {
+                    if next.is_ascii_alphanumeric() || *next == '_' {
+                        name.push(*next);
+                        characters.next();
+                    } else {
+                        break;
+                    }
+                }
+                if name == "defined" {
+                    tokens.push(Token::Defined);
+                } else {
+                    tokens.push(Token::Ident(name));
+                }
+            }
+            character if character.is_ascii_digit() => {
+                let mut number = String::from(character);
+                while let Some(next) = characters.peek() {
+                    if next.is_ascii_alphanumeric() {
+                        number.push(*next);
+                        characters.next();
+                    } else {
+                        break;
+                    }
+                }
+                tokens.push(Token::Number(number));
+            }
+            other => tokens.push(Token::Other(other)),
+        }
+    }
+    Ok(tokens)
+}
+
+struct Parser<'a> {
+    tokens: &'a [Token],
+    position: usize,
+    source: &'a str,
+}
+
+impl Parser<'_> {
+    fn parse_or(&mut self) -> Result<ConfigCondition, String> {
+        let mut terms = vec![self.parse_and()?];
+        while self.peek() == Some(&Token::Or) {
+            self.position += 1;
+            terms.push(self.parse_and()?);
+        }
+        Ok(ConfigCondition::any(terms))
+    }
+
+    fn parse_and(&mut self) -> Result<ConfigCondition, String> {
+        let mut terms = vec![self.parse_unary()?];
+        while self.peek() == Some(&Token::And) {
+            self.position += 1;
+            terms.push(self.parse_unary()?);
+        }
+        Ok(ConfigCondition::all(terms))
+    }
+
+    fn parse_unary(&mut self) -> Result<ConfigCondition, String> {
+        if self.peek() == Some(&Token::Not) {
+            self.position += 1;
+            return Ok(ConfigCondition::negate(self.parse_unary()?));
+        }
+        self.parse_atom()
+    }
+
+    fn parse_atom(&mut self) -> Result<ConfigCondition, String> {
+        let token = match self.peek().cloned() {
+            Some(token) => token,
+            None => return Err(format!("condition `{}` ends early", self.source)),
+        };
+        self.position += 1;
+        match token {
+            Token::Open => {
+                let inner = self.parse_or()?;
+                if self.peek() != Some(&Token::Close) {
+                    return Err(format!("condition `{}` is missing a `)`", self.source));
+                }
+                self.position += 1;
+                Ok(inner)
+            }
+            Token::Ident(name) => {
+                if let Some(Token::Other(operator)) = self.peek() {
+                    return Err(format!(
+                        "condition `{}` applies `{operator}` to `{name}`; a comparison needs a \
+                         value atom, which M4 does not emit yet",
+                        self.source
+                    ));
+                }
+                Ok(ConfigCondition::atom(name.clone(), classify_atom(&name)))
+            }
+            Token::Defined => {
+                let parenthesized = self.peek() == Some(&Token::Open);
+                if parenthesized {
+                    self.position += 1;
+                }
+                let name = match self.peek().cloned() {
+                    Some(Token::Ident(name)) => name,
+                    _ => {
+                        return Err(format!(
+                            "condition `{}` tests `defined` without a macro name",
+                            self.source
+                        ))
+                    }
+                };
+                self.position += 1;
+                if parenthesized {
+                    if self.peek() != Some(&Token::Close) {
+                        return Err(format!("condition `{}` is missing a `)`", self.source));
+                    }
+                    self.position += 1;
+                }
+                Ok(ConfigCondition::atom(name.clone(), classify_atom(&name)))
+            }
+            Token::Number(number) => match number.as_str() {
+                "0" => Ok(ConfigCondition::Never),
+                "1" => Ok(ConfigCondition::Always),
+                other => Err(format!(
+                    "condition `{}` tests the number {other}; a numeric test is a value atom, \
+                     which needs `const` items per configuration (M4)",
+                    self.source
+                )),
+            },
+            other => Err(format!(
+                "condition `{}` uses `{}`, which recast does not classify; only `defined(NAME)`, \
+                 atom names, `!`, `&&`, `||` and parentheses are supported",
+                self.source,
+                describe(&other)
+            )),
+        }
+    }
+
+    fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.position)
+    }
+
+    fn describe(&self, position: usize) -> String {
+        self.tokens
+            .get(position)
+            .map(describe)
+            .unwrap_or_else(|| "end of condition".to_string())
+    }
+}
+
+fn describe(token: &Token) -> String {
+    match token {
+        Token::Ident(name) => name.clone(),
+        Token::Number(number) => number.clone(),
+        Token::Defined => "defined".to_string(),
+        Token::Not => "!".to_string(),
+        Token::And => "&&".to_string(),
+        Token::Or => "||".to_string(),
+        Token::Open => "(".to_string(),
+        Token::Close => ")".to_string(),
+        Token::Other(character) => character.to_string(),
+    }
+}
 
 /// Split `text` after its prefix and digit run, the way `split_radix` does.
 fn split_radix(
@@ -392,3 +628,184 @@ fn is_ident_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{
+        classify, constant, is_include_guard, parse_condition, ConstantType, ConstantValue,
+        MacroClass,
+    };
+    use recast_ir::{AtomKind, ConfigCondition};
+    use recast_schema::{MacroDef, Span};
+
+    fn definition(name: &str, params: Option<Vec<&str>>, body: &str) -> MacroDef {
+        MacroDef {
+            name: name.to_string(),
+            params: params.map(|params| params.into_iter().map(str::to_string).collect()),
+            body: body.to_string(),
+            span: Span {
+                file: "case.c".to_string(),
+                line: 1,
+                column: 1,
+            },
+        }
+    }
+
+    #[test]
+    fn object_constants_keep_their_c_type() {
+        let plain = constant(&definition("MAX", None, "100")).expect("an int literal");
+        assert_eq!(plain.value, ConstantValue::Int(100));
+        assert_eq!(
+            plain.ty,
+            ConstantType::Int {
+                bits: 32,
+                signed: true,
+                spelling: "int"
+            }
+        );
+
+        let unsigned = constant(&definition("MASK", None, "(0xFFu)")).expect("a hex literal");
+        assert_eq!(unsigned.value, ConstantValue::Int(255));
+        assert_eq!(
+            unsigned.ty,
+            ConstantType::Int {
+                bits: 32,
+                signed: false,
+                spelling: "unsigned int"
+            }
+        );
+
+        let long = constant(&definition("BIG", None, "42L")).expect("a long literal");
+        assert_eq!(
+            long.ty,
+            ConstantType::Int {
+                bits: 64,
+                signed: true,
+                spelling: "long"
+            }
+        );
+
+        let negative = constant(&definition("LOW", None, "-7")).expect("a negated literal");
+        assert_eq!(negative.value, ConstantValue::Int(-7));
+
+        let float = constant(&definition("HALF", None, "0.5f")).expect("a float literal");
+        assert_eq!(float.value, ConstantValue::Float(0.5));
+        assert_eq!(
+            float.ty,
+            ConstantType::Float {
+                bits: 32,
+                spelling: "float"
+            }
+        );
+
+        assert_eq!(
+            classification(&definition("MASK", None, "(1u << 5)")),
+            MacroClass::ObjectExpr
+        );
+        assert_eq!(
+            classification(&definition("EXPR", None, "SIZE + 1")),
+            MacroClass::ObjectExpr
+        );
+        assert!(constant(&definition("EXPR", None, "1 + 2")).is_none());
+    }
+
+    fn classification(item: &MacroDef) -> MacroClass {
+        classify(item)
+    }
+
+    #[test]
+    fn guards_and_toggles_are_separate_classes() {
+        assert!(is_include_guard("CASE_H"));
+        assert!(is_include_guard("CASE_HPP"));
+        assert!(!is_include_guard("USE_FAST"));
+        assert_eq!(
+            classification(&definition("CASE_H", None, "")),
+            MacroClass::IncludeGuard
+        );
+        assert_eq!(
+            classification(&definition("USE_FAST", None, "")),
+            MacroClass::FeatureToggle
+        );
+    }
+
+    #[test]
+    fn function_like_macros_classify_by_their_body() {
+        assert_eq!(
+            classification(&definition("SQUARE", Some(vec!["x"]), "( ( x ) * ( x ) )")),
+            MacroClass::FnExprMultiEval
+        );
+        assert_eq!(
+            classification(&definition("NEGATE", Some(vec!["x"]), "( - x )")),
+            MacroClass::FnExprPure
+        );
+        assert_eq!(
+            classification(&definition(
+                "CHECK",
+                Some(vec!["x"]),
+                "do { if (!(x)) return -1; } while (0)"
+            )),
+            MacroClass::ControlFlow
+        );
+        assert_eq!(
+            classification(&definition("LOG", Some(vec!["fmt"]), "do { } while (0)")),
+            MacroClass::FnStmt
+        );
+        assert_eq!(
+            classification(&definition("TRACE", Some(vec!["fmt"]), "__VA_ARGS__")),
+            MacroClass::Variadic
+        );
+        assert_eq!(
+            classification(&definition("NAME", Some(vec!["x"]), "x ## _t")),
+            MacroClass::StringifyPaste
+        );
+        assert_eq!(
+            classification(&definition("DECL", Some(vec!["T"]), "T T ## _var;")),
+            MacroClass::DeclGenerating
+        );
+    }
+
+    #[test]
+    fn conditions_parse_into_classified_atoms() {
+        let feature = parse_condition("defined(USE_FAST)").expect("a feature test");
+        assert_eq!(
+            feature,
+            ConfigCondition::atom("USE_FAST", AtomKind::Feature)
+        );
+
+        let negated = parse_condition("!defined(DEBUG)").expect("a negated test");
+        assert_eq!(
+            negated.render(),
+            "!DEBUG".to_string(),
+            "negation renders in the canonical text form"
+        );
+
+        let platform = parse_condition("defined(__linux__)").expect("a platform test");
+        assert_eq!(
+            platform.atoms()[0].kind,
+            AtomKind::Platform,
+            "platform atoms are classified from the shared table"
+        );
+
+        let conjunction =
+            parse_condition("!defined(PROBE_H) && (defined(USE_FAST))").expect("a conjunction");
+        assert_eq!(
+            conjunction.features(),
+            vec!["PROBE_H".to_string(), "USE_FAST".to_string()]
+        );
+    }
+
+    #[test]
+    fn conditions_are_refused_by_name() {
+        let value = parse_condition("VERSION >= 3").expect_err("comparisons are value atoms");
+        assert!(value.contains("VERSION"), "{value}");
+        assert!(value.contains("value atom"), "{value}");
+
+        let numeric = parse_condition("2").expect_err("a number is a value test");
+        assert!(numeric.contains("value atom"), "{numeric}");
+
+        let call = parse_condition("defined FOO(1)").expect_err("a call is not a condition");
+        assert!(call.contains("FOO"), "{call}");
+
+        assert_eq!(parse_condition("0"), Ok(ConfigCondition::Never));
+        assert_eq!(parse_condition("1"), Ok(ConfigCondition::Always));
+    }
+}
