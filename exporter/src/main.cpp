@@ -641,15 +641,40 @@ bool reserved_name(const std::string &name) {
   return name[1] == '_' || (name[1] >= 'A' && name[1] <= 'Z');
 }
 
-/// What the preprocessor saw: the macro definitions of the main file and the
-/// names the build defined. The frontend needs both to keep configuration
+/// What the preprocessor saw: macro definitions and the line ranges each
+/// conditional branch covers. The frontend needs both to keep configuration
 /// structure instead of translating one preprocessed program.
 struct PreprocessorFacts {
   std::vector<Object> macros;
+  std::vector<Object> regions;
   std::vector<std::string> defines;
 };
 
-/// Collect macro definitions and the names the build defined.
+/// Join two conditions with `&&`, parenthesizing the right-hand side so the
+/// text keeps the grouping the preprocessor stack had.
+std::string conjunction(const std::string &parent, const std::string &branch) {
+  if (parent.empty()) {
+    return branch;
+  }
+  if (branch.empty()) {
+    return parent;
+  }
+  return parent + " && (" + branch + ")";
+}
+
+std::string negation(const std::string &condition) {
+  if (condition.empty()) {
+    return "0";
+  }
+  return "!(" + condition + ")";
+}
+
+/// Collect macro definitions and conditional-compilation regions.
+///
+/// A region records the lines one branch covers and the condition that
+/// selected it, so the frontend can give every item the condition under which
+/// it exists. Regions nest: the innermost region wins for a line, and its
+/// condition already contains the conditions around it.
 class PreprocessorCollector : public clang::PPCallbacks {
 public:
   PreprocessorCollector(clang::ASTContext &context, PreprocessorFacts &facts)
@@ -725,7 +750,123 @@ public:
     facts.macros.push_back(std::move(node));
   }
 
+  void If(clang::SourceLocation location, clang::SourceRange range,
+          clang::PPCallbacks::ConditionValueKind) override {
+    push(location, condition_text(range));
+  }
+
+  void Ifdef(clang::SourceLocation location, const clang::Token &name,
+             const clang::MacroDefinition &) override {
+    push(location, "defined(" + token_spelling(name) + ")");
+  }
+
+  void Ifndef(clang::SourceLocation location, const clang::Token &name,
+              const clang::MacroDefinition &) override {
+    push(location, "!defined(" + token_spelling(name) + ")");
+  }
+
+  void Elif(clang::SourceLocation location, clang::SourceRange range,
+            clang::PPCallbacks::ConditionValueKind, clang::SourceLocation) override {
+    alternate(location, condition_text(range));
+  }
+
+  void Else(clang::SourceLocation location, clang::SourceLocation) override {
+    alternate(location, std::string());
+  }
+
+  void Endif(clang::SourceLocation location, clang::SourceLocation) override {
+    close(location);
+    if (!stack.empty()) {
+      stack.pop_back();
+    }
+  }
+
 private:
+  struct Frame {
+    /// Line of the directive that opened this branch.
+    unsigned directive_line;
+    /// Condition of the code around the whole directive.
+    std::string parent;
+    /// Condition of the branch currently open, relative to `parent`.
+    std::string branch;
+    /// Accumulated condition of every branch tested so far, for `#elif`.
+    std::string chain;
+    /// Whether the directive is in the file being exported. Directives in a
+    /// header still nest, but they describe code that is not in the export.
+    bool recorded;
+  };
+
+  void push(clang::SourceLocation location, const std::string &branch) {
+    Frame frame;
+    frame.directive_line = line_of(location);
+    frame.parent = outer_condition();
+    frame.branch = branch;
+    frame.chain = branch;
+    frame.recorded = context.getSourceManager().isWrittenInMainFile(location);
+    stack.push_back(std::move(frame));
+  }
+
+  void alternate(clang::SourceLocation location, const std::string &branch) {
+    close(location);
+    if (stack.empty()) {
+      return;
+    }
+    Frame &frame = stack.back();
+    if (branch.empty()) {
+      frame.branch = negation(frame.chain);
+      frame.chain = "1";
+    } else {
+      frame.branch = conjunction(negation(frame.chain), branch);
+      frame.chain = "(" + frame.chain + ") || (" + branch + ")";
+    }
+    frame.directive_line = line_of(location);
+  }
+
+  /// End the branch that is open at `location`, one line before it.
+  void close(clang::SourceLocation location) {
+    if (stack.empty()) {
+      return;
+    }
+    const Frame &frame = stack.back();
+    if (!frame.recorded) {
+      return;
+    }
+    unsigned first = frame.directive_line + 1;
+    unsigned last = line_of(location);
+    if (last == 0 || last <= first) {
+      return;
+    }
+    Object region;
+    region["start_line"] = first;
+    region["end_line"] = last - 1;
+    region["condition"] = conjunction(frame.parent, frame.branch);
+    facts.regions.push_back(std::move(region));
+  }
+
+  std::string outer_condition() const {
+    std::string condition;
+    for (const Frame &frame : stack) {
+      if (!frame.recorded) {
+        continue;
+      }
+      condition = conjunction(condition, frame.branch);
+    }
+    return condition;
+  }
+
+  unsigned line_of(clang::SourceLocation location) const {
+    auto presumed = context.getSourceManager().getPresumedLoc(location);
+    return presumed.isInvalid() ? 0 : presumed.getLine();
+  }
+
+  std::string condition_text(clang::SourceRange range) {
+    auto &source = context.getSourceManager();
+    auto text = clang::Lexer::getSourceText(
+        clang::CharSourceRange::getTokenRange(range), source,
+        context.getLangOpts());
+    return text.trim().str();
+  }
+
   std::string token_spelling(const clang::Token &token) {
     auto &source = context.getSourceManager();
     bool invalid = false;
@@ -741,6 +882,7 @@ private:
 
   clang::ASTContext &context;
   PreprocessorFacts &facts;
+  std::vector<Frame> stack;
 };
 
 class AstVisitor : public clang::RecursiveASTVisitor<AstVisitor> {
@@ -942,6 +1084,26 @@ public:
       macros.push_back(std::move(macro));
     }
     unit["macros"] = std::move(macros);
+
+    // Regions are ordered by where they start so the export is stable.
+    std::sort(preprocessor.regions.begin(), preprocessor.regions.end(),
+              [](const Object &left, const Object &right) {
+                auto start = [](const Object &region) {
+                  return region.getInteger("start_line").value_or(0);
+                };
+                auto end = [](const Object &region) {
+                  return region.getInteger("end_line").value_or(0);
+                };
+                if (start(left) != start(right)) {
+                  return start(left) < start(right);
+                }
+                return end(left) < end(right);
+              });
+    Array regions;
+    for (Object &region : preprocessor.regions) {
+      regions.push_back(std::move(region));
+    }
+    unit["conditional_regions"] = std::move(regions);
 
     for (const std::string &name : preprocessor.defines) {
       state.defines.push_back(name);
