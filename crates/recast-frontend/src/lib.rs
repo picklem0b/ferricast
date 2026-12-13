@@ -12,6 +12,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod preprocess;
+
 use recast_ir::{
     Block, Callee, Case, Endian, EnumDef, Enumerator, Expr, ExprKind, FieldDef, FnSig, Function,
     Global, ItemId, Linkage, NodeId, Param, Program, Provenance, RecordDef, RecordKind, Span, Stmt,
