@@ -21,6 +21,8 @@ use recast_ir::{
 };
 use recast_schema as schema;
 
+use crate::preprocess::{ConstantType, ConstantValue, MacroClass};
+
 /// A lowering failure that names the schema path that caused it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FrontendError {
@@ -103,6 +105,10 @@ pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
         for global in &unit.globals {
             let config = condition_at(&lowerer.regions, global.span.line);
             lowerer.lower_global(global, &unit.file, config)?;
+        }
+        for definition in &unit.macros {
+            let config = condition_at(&lowerer.regions, definition.span.line);
+            lowerer.lower_macro_constant(definition, &unit.file, config)?;
         }
     }
 
@@ -359,6 +365,67 @@ impl Lowerer {
             is_const: global.is_const,
             linkage,
             provenance: Provenance::source(span_of_raw(&global.span, file)).with_config(config),
+        });
+        Ok(())
+    }
+
+    /// Lower an object-like macro with a constant value into a `const` item.
+    ///
+    /// A macro is not a C declaration, so this item exists only if the name is
+    /// free: when the file also declares something with that name, the macro is
+    /// just how the source spelled the declaration and stays a macro.
+    fn lower_macro_constant(
+        &mut self,
+        definition: &schema::MacroDef,
+        file: &str,
+        config: ConfigCondition,
+    ) -> Result<(), FrontendError> {
+        let class = preprocess::classify(definition);
+        if class != MacroClass::ObjectConstant {
+            return Ok(());
+        }
+        let constant = match preprocess::constant(definition) {
+            Some(constant) => constant,
+            None => return Ok(()),
+        };
+        if self.items.contains_key(&definition.name) || self.globals.contains_key(&definition.name)
+        {
+            return Ok(());
+        }
+        let ty = match constant.ty {
+            ConstantType::Int {
+                bits,
+                signed,
+                spelling,
+            } => self.program.types.intern(Type::int(bits, signed, spelling)),
+            ConstantType::Float { bits, spelling } => self.program.types.intern(Type::Float {
+                bits,
+                spelling: spelling.to_string(),
+            }),
+        };
+        let id = ItemId::global(&definition.name);
+        let span = span_of_raw(&definition.span, file);
+        let mut nodes = NodeIds::new(id.clone());
+        let kind = match constant.value {
+            ConstantValue::Int(value) => ExprKind::IntLit(value),
+            ConstantValue::Float(value) => ExprKind::FloatLit(value),
+        };
+        let init = Expr {
+            id: nodes.next(),
+            ty,
+            category: ValueCategory::PRValue,
+            kind,
+            provenance: Provenance::source(span.clone()),
+        };
+        self.globals.insert(definition.name.clone(), id.clone());
+        self.program.globals.push(Global {
+            id,
+            name: definition.name.clone(),
+            ty,
+            init: Some(init),
+            is_const: true,
+            linkage: Linkage::Internal,
+            provenance: Provenance::source(span).with_config(config),
         });
         Ok(())
     }
