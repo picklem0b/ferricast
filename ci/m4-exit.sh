@@ -216,6 +216,15 @@ int compiler_gated(void) {
 #endif
 EOF
 
+cat >"$work/value-bare.c" <<'EOF'
+#define VERSION 3
+#if VERSION
+int version_gated(void) {
+    return 1;
+}
+#endif
+EOF
+
 cat >"$work/statement.c" <<'EOF'
 int pick(int x) {
 #if defined(USE_FAST)
@@ -229,6 +238,7 @@ EOF
 refuse "value-atom" "$work/value.c" analyze "value atom"
 refuse "compiler-atom" "$work/compiler.c" translate "compiler atom"
 refuse "statement-condition" "$work/statement.c" translate "statement-level condition"
+refuse "value-atom-bare" "$work/value-bare.c" translate "value atom"
 
 if ((failures > 0)); then
   echo "$failures M4 check(s) failed" >&2
