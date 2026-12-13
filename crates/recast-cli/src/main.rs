@@ -663,6 +663,8 @@ fn verify_command(
     options.hygiene = hygiene;
     options.fuzz_executions = fuzz_executions;
     options.sanitizers = sanitizers;
+    options.features = program.default_features();
+    options.defines = program.defines.clone();
     if let Some(cc) = std::env::var_os("RECAST_CC") {
         options.cc = PathBuf::from(cc);
     }

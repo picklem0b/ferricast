@@ -104,6 +104,13 @@ pub struct Options {
     pub mutation: bool,
     /// Maximum mutants generated per case.
     pub max_mutants: usize,
+    /// Cargo features that are enabled while compiling the generated crate.
+    /// They are the feature atoms the export defined, because `#[cfg]` items
+    /// in the crate were selected under exactly that set.
+    pub features: Vec<String>,
+    /// Macro names the build defined on its command line. The reference C
+    /// build uses them so both sides are the same configuration.
+    pub defines: Vec<String>,
 }
 
 impl Options {
@@ -119,6 +126,8 @@ impl Options {
             sanitizers: true,
             mutation: false,
             max_mutants: 24,
+            features: Vec::new(),
+            defines: Vec::new(),
         }
     }
 }
@@ -413,15 +422,16 @@ pub(crate) fn compile_library(
     source: &Path,
     output: &Path,
 ) -> Result<(), Error> {
-    let output = Command::new(&options.rustc)
-        .args([
-            "--edition=2021",
-            "--crate-type=lib",
-            "--crate-name",
-            "generated",
-        ])
-        .arg("-C")
-        .arg("overflow-checks=on")
+    let mut command = Command::new(&options.rustc);
+    command.args([
+        "--edition=2021",
+        "--crate-type=lib",
+        "--crate-name",
+        "generated",
+    ]);
+    command.arg("-C").arg("overflow-checks=on");
+    feature_cfgs(&mut command, options);
+    let output = command
         .arg(source)
         .arg("-o")
         .arg(output)
@@ -433,6 +443,14 @@ pub(crate) fn compile_library(
         });
     }
     Ok(())
+}
+
+/// Enable the generated crate's features, so `#[cfg(feature = ...)]` items are
+/// compiled and the driver can call them.
+fn feature_cfgs(command: &mut Command, options: &Options) {
+    for feature in &options.features {
+        command.arg("--cfg").arg(format!("feature=\"{feature}\""));
+    }
 }
 
 pub(crate) fn compile_c(options: &Options, source: &Path, output: &Path) -> Result<(), Error> {
@@ -459,9 +477,11 @@ pub(crate) fn compile_rust_driver(
     rlib: &Path,
     output: &Path,
 ) -> Result<(), Error> {
-    let output = Command::new(&options.rustc)
-        .args(["--edition=2021", "-C", "overflow-checks=on", "--extern"])
-        .arg(format!("generated={}", rlib.display()))
+    let mut command = Command::new(&options.rustc);
+    command.args(["--edition=2021", "-C", "overflow-checks=on", "--extern"]);
+    command.arg(format!("generated={}", rlib.display()));
+    feature_cfgs(&mut command, options);
+    let output = command
         .arg(source)
         .arg("-o")
         .arg(output)
