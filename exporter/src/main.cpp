@@ -8,6 +8,9 @@
 #include "clang/Basic/TargetInfo.h"
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Frontend/FrontendAction.h"
+#include "clang/Lex/Lexer.h"
+#include "clang/Lex/PPCallbacks.h"
+#include "clang/Lex/Preprocessor.h"
 #include "clang/Tooling/CompilationDatabase.h"
 #include "clang/Tooling/JSONCompilationDatabase.h"
 #include "clang/Tooling/Tooling.h"
@@ -58,6 +61,10 @@ std::string tag_name(const clang::TagDecl *decl) {
 struct AstState {
   std::vector<Object> units;
   std::optional<Object> target;
+  /// Macro names the export defined: command-line defines and the ones the
+  /// source defined. The generated crate makes the feature atoms among them
+  /// its default features, because they name the configuration that was read.
+  std::vector<std::string> defines;
   /// Set when a translation unit was read but cannot be exported. The units
   /// that were accepted are discarded: a partial export would be translated
   /// and verified as if the refused unit did not exist.
@@ -598,6 +605,144 @@ Object expr_json(const clang::Expr *expr, clang::ASTContext &context) {
   return node;
 }
 
+/// How many leading tokens of a function-like macro's token list are the name
+/// and the parameter list, found by matching the first parenthesized group.
+///
+/// Clang versions disagree about how much of the definition the token list
+/// holds, so the body is taken from here when the token counter leaves nothing.
+std::size_t parameter_list_size(llvm::ArrayRef<clang::Token> tokens) {
+  std::size_t index = 0;
+  while (index < tokens.size() && tokens[index].isNot(clang::tok::l_paren)) {
+    ++index;
+  }
+  if (index == tokens.size()) {
+    return tokens.size();
+  }
+  int depth = 0;
+  for (; index < tokens.size(); ++index) {
+    if (tokens[index].is(clang::tok::l_paren)) {
+      ++depth;
+    } else if (tokens[index].is(clang::tok::r_paren)) {
+      --depth;
+      if (depth == 0) {
+        return index + 1;
+      }
+    }
+  }
+  return tokens.size();
+}
+
+/// Whether a macro name is reserved to the implementation, which the driver
+/// predefines on its own instead of the user choosing it.
+bool reserved_name(const std::string &name) {
+  if (name.size() < 2 || name[0] != '_') {
+    return false;
+  }
+  return name[1] == '_' || (name[1] >= 'A' && name[1] <= 'Z');
+}
+
+/// What the preprocessor saw: the macro definitions of the main file and the
+/// names the build defined. The frontend needs both to keep configuration
+/// structure instead of translating one preprocessed program.
+struct PreprocessorFacts {
+  std::vector<Object> macros;
+  std::vector<std::string> defines;
+};
+
+/// Collect macro definitions and the names the build defined.
+class PreprocessorCollector : public clang::PPCallbacks {
+public:
+  PreprocessorCollector(clang::ASTContext &context, PreprocessorFacts &facts)
+      : context(context), facts(facts) {}
+
+  void MacroDefined(const clang::Token &name_token,
+                    const clang::MacroDirective *directive) override {
+    const clang::MacroInfo *info = directive->getMacroInfo();
+    if (info == nullptr || info->isBuiltinMacro()) {
+      return;
+    }
+    clang::SourceLocation location = info->getDefinitionLoc();
+    auto &source = context.getSourceManager();
+    std::string name = name_token.getIdentifierInfo() != nullptr
+                           ? name_token.getIdentifierInfo()->getName().str()
+                           : token_spelling(name_token);
+    if (source.isWrittenInCommandLineFile(location)) {
+      // A command-line define is part of the exported configuration, not a
+      // definition the file contains. Reserved names (`__x`, `_X`) are the
+      // driver's own predefines, not configuration the user chose.
+      if (!reserved_name(name)) {
+        facts.defines.push_back(name);
+      }
+      return;
+    }
+    if (!source.isWrittenInMainFile(location)) {
+      return;
+    }
+
+    Object node;
+    node["name"] = name;
+    Array params;
+    std::size_t skip = 0;
+    if (info->isFunctionLike()) {
+      for (const clang::IdentifierInfo *param : info->params()) {
+        params.push_back(param->getName().str());
+      }
+      // The token list of a function-like macro starts with the name and its
+      // parameter list; neither is part of the replacement body, and Clang
+      // reports how many tokens the replacement itself has.
+      skip = info->tokens().size() - info->getNumTokens();
+    }
+    std::string body;
+    std::size_t index = 0;
+    for (const clang::Token &token : info->tokens()) {
+      if (index++ < skip) {
+        continue;
+      }
+      if (!body.empty()) {
+        body.push_back(' ');
+      }
+      body += token_spelling(token);
+    }
+    if (info->isFunctionLike()) {
+      if (body.empty() && !info->tokens().empty()) {
+        skip = parameter_list_size(info->tokens());
+        body.clear();
+        index = 0;
+        for (const clang::Token &token : info->tokens()) {
+          if (index++ < skip) {
+            continue;
+          }
+          if (!body.empty()) {
+            body.push_back(' ');
+          }
+          body += token_spelling(token);
+        }
+      }
+      node["params"] = std::move(params);
+    }
+    node["body"] = body;
+    node["span"] = span_json(location, context);
+    facts.macros.push_back(std::move(node));
+  }
+
+private:
+  std::string token_spelling(const clang::Token &token) {
+    auto &source = context.getSourceManager();
+    bool invalid = false;
+    std::string spelling = clang::Lexer::getSpelling(
+        token, source, context.getLangOpts(), &invalid);
+    if (invalid || spelling.empty()) {
+      return token.getIdentifierInfo() != nullptr
+                 ? token.getIdentifierInfo()->getName().str()
+                 : std::string();
+    }
+    return spelling;
+  }
+
+  clang::ASTContext &context;
+  PreprocessorFacts &facts;
+};
+
 class AstVisitor : public clang::RecursiveASTVisitor<AstVisitor> {
 public:
   struct Output {
@@ -752,8 +897,9 @@ Object target_json(clang::ASTContext &context) {
 
 class AstConsumer : public clang::ASTConsumer {
 public:
-  AstConsumer(AstState &state, std::string file)
-      : state(state), file(std::move(file)) {}
+  AstConsumer(AstState &state, std::string file,
+              PreprocessorFacts &preprocessor)
+      : state(state), file(std::move(file)), preprocessor(preprocessor) {}
 
   void HandleTranslationUnit(clang::ASTContext &context) override {
     // The exporter reads C. The C++ core is milestone M6 (document 11), and
@@ -790,12 +936,23 @@ public:
     attach("records", output.records);
     attach("enums", output.enums);
     attach("globals", output.globals);
+
+    Array macros;
+    for (Object &macro : preprocessor.macros) {
+      macros.push_back(std::move(macro));
+    }
+    unit["macros"] = std::move(macros);
+
+    for (const std::string &name : preprocessor.defines) {
+      state.defines.push_back(name);
+    }
     state.units.push_back(std::move(unit));
   }
 
 private:
   AstState &state;
   std::string file;
+  PreprocessorFacts &preprocessor;
 };
 
 class AstAction : public clang::ASTFrontendAction {
@@ -803,12 +960,21 @@ public:
   explicit AstAction(AstState &state) : state(state) {}
 
   std::unique_ptr<clang::ASTConsumer>
-  CreateASTConsumer(clang::CompilerInstance &, llvm::StringRef file) override {
-    return std::make_unique<AstConsumer>(state, file.str());
+  CreateASTConsumer(clang::CompilerInstance &instance,
+                    llvm::StringRef file) override {
+    auto facts = std::make_unique<PreprocessorFacts>();
+    PreprocessorFacts &reference = *facts;
+    instance.getPreprocessor().addPPCallbacks(
+        std::make_unique<PreprocessorCollector>(instance.getASTContext(),
+                                                reference));
+    owned.push_back(std::move(facts));
+    return std::make_unique<AstConsumer>(state, file.str(), reference);
   }
 
 private:
   AstState &state;
+  /// The facts a consumer reads live for as long as this action does.
+  std::vector<std::unique_ptr<PreprocessorFacts>> owned;
 };
 
 class AstActionFactory : public clang::tooling::FrontendActionFactory {
@@ -888,6 +1054,15 @@ int main(int argc, char **argv) {
   Object root;
   root["schema"] = "recast-ast/1";
   root["target"] = std::move(*state.target);
+
+  std::sort(state.defines.begin(), state.defines.end());
+  state.defines.erase(std::unique(state.defines.begin(), state.defines.end()),
+                      state.defines.end());
+  Array defines;
+  for (const std::string &name : state.defines) {
+    defines.push_back(name);
+  }
+  root["defines"] = std::move(defines);
 
   std::sort(state.units.begin(), state.units.end(),
             [](const Object &left, const Object &right) {
