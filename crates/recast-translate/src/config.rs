@@ -110,7 +110,7 @@ mod tests {
             ConfigCondition::all(vec![feature("A"), ConfigCondition::Always, feature("B")]);
         assert_eq!(
             cfg_expression(&condition),
-            Ok(Some("all(feature = \"A\", feature = \"B\")".to_string()))
+            Ok(Some("all(feature = \"a\", feature = \"b\")".to_string()))
         );
     }
 

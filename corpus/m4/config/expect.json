@@ -7,8 +7,8 @@
     "pub fn clamp(value: i32) -> i32"
   ],
   "absent": [
-    "#[cfg(feature = \"CONFIG_H\")]",
-    "feature = \"CONFIG_H\""
+    "#[cfg(feature = \"config_h\")]",
+    "feature = \"config_h\""
   ],
   "manifest_contains": [
     "[features]",
