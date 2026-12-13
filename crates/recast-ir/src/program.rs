@@ -4,7 +4,7 @@
 //! pointer types, structured statements and expressions. Later milestones add
 //! records, enums, macros and analysis fact tables without changing these IDs.
 
-use crate::config::ConfigCondition;
+use crate::config::{AtomKind, ConfigCondition};
 use crate::id::{ItemId, NodeId, TypeId};
 use crate::types::TypeTable;
 use crate::validate::ValidationError;
@@ -393,6 +393,13 @@ pub struct Program {
     pub enums: Vec<EnumDef>,
     pub globals: Vec<Global>,
     pub types: TypeTable,
+    /// Macro names the build defined on its command line, sorted. They are the
+    /// configuration the export was read under, so the reference C build and
+    /// the generated crate both use them.
+    pub defines: Vec<String>,
+    /// The feature atoms that were defined in the exported configuration,
+    /// sorted. They are the generated crate's default features.
+    pub active_features: Vec<String>,
 }
 
 impl Program {
@@ -407,7 +414,69 @@ impl Program {
             enums: Vec::new(),
             globals: Vec::new(),
             types: TypeTable::new(),
+            defines: Vec::new(),
+            active_features: Vec::new(),
         }
+    }
+
+    /// Record the atoms defined by the export, keeping them sorted and unique.
+    pub fn set_defines(&mut self, defines: impl IntoIterator<Item = String>) {
+        let mut names: Vec<String> = defines.into_iter().collect();
+        names.sort_unstable();
+        names.dedup();
+        self.defines = names;
+    }
+
+    /// Every feature atom any item of the program is selected by, sorted.
+    pub fn features(&self) -> Vec<String> {
+        let mut features = Vec::new();
+        for item in self.configurations() {
+            features.extend(item.features());
+        }
+        features.sort_unstable();
+        features.dedup();
+        features
+    }
+
+    /// The features that are enabled by the exported configuration: the ones
+    /// the build defined, kept only when some item is selected by them.
+    pub fn default_features(&self) -> Vec<String> {
+        self.features()
+            .into_iter()
+            .filter(|feature| self.active_features.contains(feature))
+            .collect()
+    }
+
+    /// The condition of every item, in program order.
+    pub fn configurations(&self) -> Vec<&ConfigCondition> {
+        let mut conditions = Vec::new();
+        conditions.extend(self.records.iter().map(|item| &item.provenance.config));
+        conditions.extend(self.enums.iter().map(|item| &item.provenance.config));
+        conditions.extend(self.globals.iter().map(|item| &item.provenance.config));
+        conditions.extend(self.functions.iter().map(|item| &item.provenance.config));
+        conditions
+    }
+
+    /// Every configuration atom of the program with its kind, sorted by name.
+    pub fn config_atoms(&self) -> Vec<crate::config::ConfigAtom> {
+        let mut atoms = Vec::new();
+        for condition in self.configurations() {
+            for atom in condition.atoms() {
+                if !atoms
+                    .iter()
+                    .any(|seen: &crate::config::ConfigAtom| seen.name == atom.name)
+                {
+                    atoms.push(atom.clone());
+                }
+            }
+        }
+        atoms.sort_by(|left, right| left.name.cmp(&right.name));
+        atoms
+    }
+
+    /// An atom condition, for tests and for the frontend.
+    pub fn atom(name: impl Into<String>, kind: AtomKind) -> ConfigCondition {
+        ConfigCondition::atom(name, kind)
     }
 
     /// Record a source file. Duplicate paths are rejected by validation.
