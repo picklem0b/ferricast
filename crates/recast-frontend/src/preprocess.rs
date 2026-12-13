@@ -45,26 +45,6 @@ pub enum MacroClass {
     IncludeGuard,
 }
 
-impl MacroClass {
-    /// A stable spelling used by the dump and by reports.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            MacroClass::ObjectConstant => "object_constant",
-            MacroClass::ObjectExpr => "object_expr",
-            MacroClass::FnExprPure => "fn_expr_pure",
-            MacroClass::FnExprMultiEval => "fn_expr_multi_eval",
-            MacroClass::FnStmt => "fn_stmt",
-            MacroClass::ControlFlow => "control_flow",
-            MacroClass::DeclGenerating => "decl_generating",
-            MacroClass::TypeMacro => "type_macro",
-            MacroClass::StringifyPaste => "stringify_paste",
-            MacroClass::Variadic => "variadic",
-            MacroClass::FeatureToggle => "feature_toggle",
-            MacroClass::IncludeGuard => "include_guard",
-        }
-    }
-}
-
 /// Whether a name looks like an include guard.
 ///
 /// Guards are removed, not emitted: a module replaces them. The check is on the

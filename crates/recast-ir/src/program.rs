@@ -4,7 +4,7 @@
 //! pointer types, structured statements and expressions. Later milestones add
 //! records, enums, macros and analysis fact tables without changing these IDs.
 
-use crate::config::{AtomKind, ConfigCondition};
+use crate::config::ConfigCondition;
 use crate::id::{ItemId, NodeId, TypeId};
 use crate::types::TypeTable;
 use crate::validate::ValidationError;
@@ -76,11 +76,6 @@ impl Provenance {
     pub fn with_config(mut self, config: ConfigCondition) -> Self {
         self.config = config;
         self
-    }
-
-    /// Whether the node exists in every configuration.
-    pub fn is_unconditional(&self) -> bool {
-        self.config.is_always()
     }
 }
 
@@ -455,28 +450,6 @@ impl Program {
         conditions.extend(self.globals.iter().map(|item| &item.provenance.config));
         conditions.extend(self.functions.iter().map(|item| &item.provenance.config));
         conditions
-    }
-
-    /// Every configuration atom of the program with its kind, sorted by name.
-    pub fn config_atoms(&self) -> Vec<crate::config::ConfigAtom> {
-        let mut atoms = Vec::new();
-        for condition in self.configurations() {
-            for atom in condition.atoms() {
-                if !atoms
-                    .iter()
-                    .any(|seen: &crate::config::ConfigAtom| seen.name == atom.name)
-                {
-                    atoms.push(atom.clone());
-                }
-            }
-        }
-        atoms.sort_by(|left, right| left.name.cmp(&right.name));
-        atoms
-    }
-
-    /// An atom condition, for tests and for the frontend.
-    pub fn atom(name: impl Into<String>, kind: AtomKind) -> ConfigCondition {
-        ConfigCondition::atom(name, kind)
     }
 
     /// Record a source file. Duplicate paths are rejected by validation.

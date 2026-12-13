@@ -167,11 +167,6 @@ impl ConfigCondition {
         matches!(self, ConfigCondition::Always)
     }
 
-    /// Whether the condition can never hold.
-    pub fn is_never(&self) -> bool {
-        matches!(self, ConfigCondition::Never)
-    }
-
     /// Every atom in the formula, in first-visit order.
     pub fn atoms(&self) -> Vec<&ConfigAtom> {
         let mut found = Vec::new();
