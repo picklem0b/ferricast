@@ -13,6 +13,7 @@
 //! the driver's call sites and the tier rules cannot disagree about which
 //! parameters are one slice.
 
+pub mod config;
 pub mod rust;
 
 use std::cell::{Cell, RefCell};
