@@ -453,10 +453,20 @@ fn feature_cfgs(command: &mut Command, options: &Options) {
     }
 }
 
+/// The `-D` arguments that reproduce the exported configuration.
+pub(crate) fn define_args(options: &Options) -> Vec<String> {
+    options
+        .defines
+        .iter()
+        .map(|name| format!("-D{name}"))
+        .collect()
+}
+
 pub(crate) fn compile_c(options: &Options, source: &Path, output: &Path) -> Result<(), Error> {
     let output = Command::new(&options.cc)
         .arg("-std=c11")
         .arg("-O1")
+        .args(define_args(options))
         .arg("-o")
         .arg(output)
         .arg(source)

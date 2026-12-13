@@ -139,6 +139,7 @@ fn sanitizer(
             "-fno-sanitize-recover=all",
             &format!("-fsanitize={sanitizer}"),
         ])
+        .args(crate::define_args(options))
         .arg("-o")
         .arg(&binary)
         .arg(source)
