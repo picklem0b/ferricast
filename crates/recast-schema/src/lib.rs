@@ -422,6 +422,22 @@ impl Ast {
         }
         validate_target(&self.target)?;
 
+        let mut defines = BTreeSet::new();
+        for (index, name) in self.defines.iter().enumerate() {
+            if name.is_empty() {
+                return Err(SchemaError::new(
+                    format!("defines[{index}]"),
+                    "must not be empty",
+                ));
+            }
+            if !defines.insert(name.as_str()) {
+                return Err(SchemaError::new(
+                    format!("defines[{index}]"),
+                    format!("duplicate define {name}"),
+                ));
+            }
+        }
+
         let mut names = BTreeSet::new();
         for (unit_index, unit) in self.translation_units.iter().enumerate() {
             let unit_path = format!("translation_units[{unit_index}]");
@@ -478,6 +494,20 @@ impl Ast {
                         format!("duplicate definition of {}", global.name),
                     ));
                 }
+            }
+            let mut macros = BTreeSet::new();
+            for (index, item) in unit.macros.iter().enumerate() {
+                let path = format!("{unit_path}.macros[{index}]");
+                validate_macro(item, &path)?;
+                if !macros.insert(item.name.as_str()) {
+                    return Err(SchemaError::new(
+                        format!("{path}.name"),
+                        format!("duplicate macro definition of {}", item.name),
+                    ));
+                }
+            }
+            for (index, region) in unit.conditional_regions.iter().enumerate() {
+                validate_region(region, &format!("{unit_path}.conditional_regions[{index}]"))?;
             }
         }
 
@@ -567,6 +597,59 @@ fn validate_global(global: &Global, path: &str) -> Result<(), SchemaError> {
         return Err(SchemaError::new(
             format!("{path}.linkage"),
             format!("unknown linkage {}", global.linkage),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_macro(item: &MacroDef, path: &str) -> Result<(), SchemaError> {
+    if item.name.is_empty() {
+        return Err(SchemaError::new(
+            format!("{path}.name"),
+            "must not be empty",
+        ));
+    }
+    validate_span(&item.span, &format!("{path}.span"))?;
+    if let Some(params) = &item.params {
+        let mut seen = BTreeSet::new();
+        for (index, param) in params.iter().enumerate() {
+            if param.is_empty() {
+                return Err(SchemaError::new(
+                    format!("{path}.params[{index}]"),
+                    "must not be empty",
+                ));
+            }
+            if !seen.insert(param.as_str()) {
+                return Err(SchemaError::new(
+                    format!("{path}.params[{index}]"),
+                    format!("duplicate parameter {param}"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_region(region: &ConditionalRegion, path: &str) -> Result<(), SchemaError> {
+    if region.start_line == 0 {
+        return Err(SchemaError::new(
+            format!("{path}.start_line"),
+            "must be a one-based source line",
+        ));
+    }
+    if region.end_line < region.start_line {
+        return Err(SchemaError::new(
+            format!("{path}.end_line"),
+            format!(
+                "must not end before it starts ({} < {})",
+                region.end_line, region.start_line
+            ),
+        ));
+    }
+    if region.condition.trim().is_empty() {
+        return Err(SchemaError::new(
+            format!("{path}.condition"),
+            "must name the condition that selects the region",
         ));
     }
     Ok(())
