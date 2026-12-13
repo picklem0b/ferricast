@@ -15,9 +15,9 @@ use std::fmt;
 pub mod preprocess;
 
 use recast_ir::{
-    Block, Callee, Case, Endian, EnumDef, Enumerator, Expr, ExprKind, FieldDef, FnSig, Function,
-    Global, ItemId, Linkage, NodeId, Param, Program, Provenance, RecordDef, RecordKind, Span, Stmt,
-    StmtKind, Target, Type, TypeId, ValueCategory,
+    Block, Callee, Case, ConfigCondition, Endian, EnumDef, Enumerator, Expr, ExprKind, FieldDef,
+    FnSig, Function, Global, ItemId, Linkage, NodeId, Param, Program, Provenance, RecordDef,
+    RecordKind, Span, Stmt, StmtKind, Target, Type, TypeId, ValueCategory,
 };
 use recast_schema as schema;
 
@@ -51,6 +51,7 @@ impl std::error::Error for FrontendError {}
 /// performs only the structural checks it needs to build identifiers.
 pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
     let mut program = Program::new(lower_target(&ast.target)?);
+    program.set_defines(ast.defines.iter().cloned());
 
     let mut files: Vec<&str> = ast
         .translation_units
@@ -62,10 +63,12 @@ pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
         program.add_file(file);
     }
 
-    let mut functions: Vec<(&schema::Function, &str)> = Vec::new();
+    let mut functions: Vec<(&schema::Function, &str, ConfigCondition)> = Vec::new();
     for unit in &ast.translation_units {
+        let regions = regions_for(unit)?;
         for function in &unit.functions {
-            functions.push((function, unit.file.as_str()));
+            let config = condition_at(&regions, function.span.line);
+            functions.push((function, unit.file.as_str(), config));
         }
     }
     functions.sort_by(|left, right| left.0.name.cmp(&right.0.name));
@@ -81,31 +84,42 @@ pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
         locals: BTreeSet::new(),
         scopes: Vec::new(),
         current_function: None,
+        regions: Vec::new(),
     };
 
     for unit in &ast.translation_units {
+        lowerer.regions = regions_for(unit)?;
         for record in &unit.records {
-            lowerer.lower_record(record, &unit.file)?;
+            let config = condition_at(&lowerer.regions, record.span.line);
+            lowerer.lower_record(record, &unit.file, config)?;
         }
         for item in &unit.enums {
-            lowerer.lower_enum(item, &unit.file)?;
+            let config = condition_at(&lowerer.regions, item.span.line);
+            lowerer.lower_enum(item, &unit.file, config)?;
         }
     }
     for unit in &ast.translation_units {
+        lowerer.regions = regions_for(unit)?;
         for global in &unit.globals {
-            lowerer.lower_global(global, &unit.file)?;
+            let config = condition_at(&lowerer.regions, global.span.line);
+            lowerer.lower_global(global, &unit.file, config)?;
         }
     }
 
     let mut items = BTreeMap::new();
-    for (function, _) in &functions {
+    for (function, _, _) in &functions {
         items.insert(function.name.clone(), ItemId::function(&function.name));
     }
     lowerer.items = items.clone();
 
     let mut lowered = Vec::with_capacity(functions.len());
-    for (function, file) in &functions {
-        lowered.push(lowerer.lower_function(function, file, &items[&function.name])?);
+    for (function, file, config) in &functions {
+        lowered.push(lowerer.lower_function(
+            function,
+            file,
+            &items[&function.name],
+            config.clone(),
+        )?);
     }
     for function in lowered {
         lowerer.program.add_function(function);
@@ -151,10 +165,103 @@ struct Lowerer {
     scopes: Vec<BTreeSet<String>>,
     /// The function being lowered, for `functions[<name>]` paths in errors.
     current_function: Option<String>,
+    /// Conditional-compilation regions of the unit being lowered.
+    regions: Vec<Region>,
+}
+
+/// One conditional-compilation region of a unit, with its parsed condition.
+#[derive(Debug, Clone)]
+struct Region {
+    start_line: u32,
+    end_line: u32,
+    condition: ConfigCondition,
+}
+
+/// Parse a unit's conditional regions, dropping include-guard regions.
+///
+/// A guard region wraps the whole file in `!defined(FOO_H)`. The guard is
+/// removed (a Rust module replaces it), so the region must not turn every item
+/// into a `#[cfg(not(feature = "FOO_H"))]` item.
+fn regions_for(unit: &schema::TranslationUnit) -> Result<Vec<Region>, FrontendError> {
+    let guards: BTreeSet<&str> = unit
+        .macros
+        .iter()
+        .filter(|definition| definition.body.trim().is_empty())
+        .map(|definition| definition.name.as_str())
+        .filter(|name| preprocess::is_include_guard(name))
+        .collect();
+
+    let mut regions = Vec::with_capacity(unit.conditional_regions.len());
+    for (index, region) in unit.conditional_regions.iter().enumerate() {
+        let parsed = preprocess::parse_condition(&region.condition).map_err(|message| {
+            FrontendError::new(
+                format!("{}:conditional_regions[{index}]", unit.file),
+                message,
+            )
+        })?;
+        let condition = strip_guards(parsed, &guards);
+        if condition.is_always() {
+            // The region wrapped the file in an include guard, which is
+            // removed: a module replaces it.
+            continue;
+        }
+        regions.push(Region {
+            start_line: region.start_line,
+            end_line: region.end_line,
+            condition,
+        });
+    }
+    // The innermost region wins, so a lookup picks the smallest containing one.
+    regions.sort_by_key(|region| (region.end_line - region.start_line, region.start_line));
+    Ok(regions)
+}
+
+/// Remove `!defined(GUARD_H)` conjuncts from a condition.
+///
+/// The guard is true for every file inspected once, so the literal carries no
+/// configuration information and must not become a `#[cfg]` the user has to
+/// enable. Rebuilding through the constructors keeps the simplification rules.
+fn strip_guards(condition: ConfigCondition, guards: &BTreeSet<&str>) -> ConfigCondition {
+    match condition {
+        ConfigCondition::Not(inner) => match *inner {
+            ConfigCondition::Atom(atom) if guards.contains(atom.name.as_str()) => {
+                ConfigCondition::Always
+            }
+            other => ConfigCondition::negate(strip_guards(other, guards)),
+        },
+        ConfigCondition::All(terms) => ConfigCondition::all(
+            terms
+                .into_iter()
+                .map(|term| strip_guards(term, guards))
+                .collect(),
+        ),
+        ConfigCondition::Any(terms) => ConfigCondition::any(
+            terms
+                .into_iter()
+                .map(|term| strip_guards(term, guards))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// The condition that selects `line`, or `Always` outside every region.
+fn condition_at(regions: &[Region], line: u32) -> ConfigCondition {
+    for region in regions {
+        if line >= region.start_line && line <= region.end_line {
+            return region.condition.clone();
+        }
+    }
+    ConfigCondition::Always
 }
 
 impl Lowerer {
-    fn lower_record(&mut self, record: &schema::Record, file: &str) -> Result<(), FrontendError> {
+    fn lower_record(
+        &mut self,
+        record: &schema::Record,
+        file: &str,
+        config: ConfigCondition,
+    ) -> Result<(), FrontendError> {
         let id = ItemId::record(&record.name);
         self.items.insert(record.name.clone(), id.clone());
         let name = record.name.clone();
@@ -179,12 +286,17 @@ impl Lowerer {
             fields,
             size: record.size,
             align: record.align,
-            provenance: Provenance::source(span_of_raw(&record.span, file)),
+            provenance: Provenance::source(span_of_raw(&record.span, file)).with_config(config),
         });
         Ok(())
     }
 
-    fn lower_enum(&mut self, item: &schema::EnumDef, file: &str) -> Result<(), FrontendError> {
+    fn lower_enum(
+        &mut self,
+        item: &schema::EnumDef,
+        file: &str,
+        config: ConfigCondition,
+    ) -> Result<(), FrontendError> {
         let id = ItemId::enumerated(&item.name);
         self.items.insert(item.name.clone(), id.clone());
         self.program.types.intern(Type::Enum {
@@ -205,12 +317,17 @@ impl Lowerer {
             name: item.name.clone(),
             underlying,
             variants,
-            provenance: Provenance::source(span_of_raw(&item.span, file)),
+            provenance: Provenance::source(span_of_raw(&item.span, file)).with_config(config),
         });
         Ok(())
     }
 
-    fn lower_global(&mut self, global: &schema::Global, file: &str) -> Result<(), FrontendError> {
+    fn lower_global(
+        &mut self,
+        global: &schema::Global,
+        file: &str,
+        config: ConfigCondition,
+    ) -> Result<(), FrontendError> {
         let id = ItemId::global(&global.name);
         self.globals.insert(global.name.clone(), id.clone());
         let ty = self.lower_type(&global.ty);
@@ -241,7 +358,7 @@ impl Lowerer {
             init,
             is_const: global.is_const,
             linkage,
-            provenance: Provenance::source(span_of_raw(&global.span, file)),
+            provenance: Provenance::source(span_of_raw(&global.span, file)).with_config(config),
         });
         Ok(())
     }
@@ -251,6 +368,7 @@ impl Lowerer {
         function: &schema::Function,
         file: &str,
         id: &ItemId,
+        config: ConfigCondition,
     ) -> Result<Function, FrontendError> {
         let ret = self.lower_type(&function.return_type);
         let mut params = Vec::with_capacity(function.params.len());
@@ -299,7 +417,7 @@ impl Lowerer {
                 variadic: false,
             },
             body,
-            provenance: Provenance::source(span),
+            provenance: Provenance::source(span).with_config(config),
         })
     }
 
