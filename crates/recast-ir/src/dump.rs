@@ -36,6 +36,11 @@ pub fn dump(program: &Program) -> String {
         writeln!(out, "  {}", file.path).expect("writing to a String cannot fail");
     }
 
+    if !program.defines.is_empty() {
+        writeln!(out, "defines: {}", program.defines.join(" "))
+            .expect("writing to a String cannot fail");
+    }
+
     writeln!(out, "types:").expect("writing to a String cannot fail");
     for (id, _) in program.types.iter() {
         writeln!(out, "  {} = {}", id, program.types.render(id))
@@ -69,6 +74,7 @@ fn dump_record(record: &RecordDef, types: &TypeTable, out: &mut String) {
         record.name, record.id, record.size, record.align
     )
     .expect("writing to a String cannot fail");
+    dump_config(&record.provenance.config, out);
     for field in &record.fields {
         writeln!(out, "  {}: {}", field.name, types.render(field.ty))
             .expect("writing to a String cannot fail");
@@ -84,6 +90,7 @@ fn dump_enum(item: &EnumDef, types: &TypeTable, out: &mut String) {
         types.render(item.underlying)
     )
     .expect("writing to a String cannot fail");
+    dump_config(&item.provenance.config, out);
     for variant in &item.variants {
         writeln!(out, "  {} = {}", variant.name, variant.value)
             .expect("writing to a String cannot fail");
@@ -105,6 +112,21 @@ fn dump_global(global: &Global, types: &TypeTable, out: &mut String) {
         value
     )
     .expect("writing to a String cannot fail");
+    dump_config(&global.provenance.config, out);
+}
+
+/// One `cfg` line for an item that is not in every configuration.
+fn dump_config(config: &crate::config::ConfigCondition, out: &mut String) {
+    if config.is_always() {
+        return;
+    }
+    let kinds: Vec<String> = config
+        .atoms()
+        .into_iter()
+        .map(|atom| format!("{}({})", atom.kind.as_str(), atom.name))
+        .collect();
+    writeln!(out, "  cfg {} [{}]", config.render(), kinds.join(", "))
+        .expect("writing to a String cannot fail");
 }
 
 fn dump_function(function: &Function, types: &TypeTable, out: &mut String) {
@@ -120,6 +142,7 @@ fn dump_function(function: &Function, types: &TypeTable, out: &mut String) {
         }
     )
     .expect("writing to a String cannot fail");
+    dump_config(&function.provenance.config, out);
     writeln!(out, "  ret {}", types.render(function.signature.ret))
         .expect("writing to a String cannot fail");
     writeln!(out, "  params").expect("writing to a String cannot fail");
