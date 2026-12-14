@@ -616,11 +616,10 @@ fn split_float(text: &str) -> Option<(&str, &str)> {
 /// `.5` and `5.` are C literals; Rust's parser wants a digit on both sides of
 /// the point, so the spelling gains the missing zero and keeps its exponent.
 fn normalized_float(number: &str) -> String {
-    let (mantissa, exponent) =
-        match number.find(|character: char| character == 'e' || character == 'E') {
-            Some(at) => (&number[..at], &number[at..]),
-            None => (number, ""),
-        };
+    let (mantissa, exponent) = match number.find(['e', 'E']) {
+        Some(at) => (&number[..at], &number[at..]),
+        None => (number, ""),
+    };
     let mut mantissa = mantissa.to_string();
     if mantissa.starts_with('.') {
         mantissa.insert(0, '0');
