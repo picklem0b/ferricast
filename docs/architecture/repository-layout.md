@@ -298,3 +298,4 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.4.30`            | M4: the audit states the taxonomy's `XMacro` gap and the checks the script actually runs. |
 | `v1.4.31`            | M4: the conjunction test and the corpus expectation use the lower-case feature. |
 | `v1.4.32`            | M4: a conditional directive inside a record is refused by name instead of losing the other branches' layout. |
+| `v1.4.33`            | M4: `XMacro` completes the taxonomy, the platform table widens, float exponents parse, and duplicate conjuncts fold. |

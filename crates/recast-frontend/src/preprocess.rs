@@ -41,6 +41,9 @@ pub enum MacroClass {
     StringifyPaste,
     /// A macro that uses `__VA_ARGS__`.
     Variadic,
+    /// A list macro: one parameter applied with different arguments at several
+    /// places, the `#define LIST(X) X(a) X(b)` shape.
+    XMacro,
     /// A defined-or-not switch: `#define USE_FAST` with no replacement list.
     FeatureToggle,
     /// An include guard: a file-scope `#define FOO_H` with no body.
@@ -59,9 +62,12 @@ pub fn is_include_guard(name: &str) -> bool {
         "_H__",
         "_HH",
         "_HPP",
+        "_HPP_",
         "_HXX",
+        "_HXX_",
         "_INCLUDED",
         "_INCLUDED_",
+        "_INCLUDED__",
     ];
     SUFFIXES.iter().any(|suffix| name.ends_with(suffix))
 }
@@ -118,6 +124,9 @@ pub fn classify(definition: &schema::MacroDef) -> MacroClass {
         .params
         .as_ref()
         .expect("function-like macros have parameters");
+    if is_x_macro(body, params) {
+        return MacroClass::XMacro;
+    }
     for param in params {
         if count_word(body, param) > 1 {
             return MacroClass::FnExprMultiEval;
@@ -195,14 +204,10 @@ fn parse_constant(text: &str) -> Option<MacroConstant> {
         prefix.is_none() && (digits.contains('.') || digits.contains('e') || digits.contains('E'));
 
     if is_float {
-        let digits_end = digits
-            .find(|character: char| !character.is_ascii_digit() && character != '.')
-            .unwrap_or(digits.len());
-        let (number, suffix) = digits.split_at(digits_end);
-        if negative {
-            return None;
-        }
+        let (number, suffix) = split_float(digits)?;
+        let number = normalized_float(number);
         let value: f64 = number.parse().ok()?;
+        let value = if negative { -value } else { value };
         let ty = match suffix {
             "" => ConstantType::Float {
                 bits: 64,
@@ -559,6 +564,140 @@ fn describe(token: &Token) -> String {
     }
 }
 
+/// Split a decimal float literal into its number and its suffix.
+///
+/// The number is a mantissa (`1`, `1.5`, `.5`) and an optional exponent
+/// (`1e9`, `2E-3`), so `1e9f` keeps its `f` suffix and does not lose the
+/// exponent the way a plain digit run would.
+fn split_float(text: &str) -> Option<(&str, &str)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut index = 0;
+    let mut seen_dot = false;
+    let mut seen_digit = false;
+    while index < chars.len() {
+        match chars[index] {
+            character if character.is_ascii_digit() => {
+                seen_digit = true;
+                index += 1;
+            }
+            '.' if !seen_dot => {
+                seen_dot = true;
+                index += 1;
+            }
+            _ => break,
+        }
+    }
+    if !seen_digit {
+        return None;
+    }
+    if index < chars.len() && matches!(chars[index], 'e' | 'E') {
+        let mut cursor = index + 1;
+        if cursor < chars.len() && matches!(chars[cursor], '+' | '-') {
+            cursor += 1;
+        }
+        let start = cursor;
+        while cursor < chars.len() && chars[cursor].is_ascii_digit() {
+            cursor += 1;
+        }
+        if cursor == start {
+            return None;
+        }
+        index = cursor;
+    }
+    let split = text
+        .char_indices()
+        .nth(index)
+        .map_or(text.len(), |(offset, _)| offset);
+    Some(text.split_at(split))
+}
+
+/// Give a float mantissa the leading and trailing digit `f64` parsing expects.
+///
+/// `.5` and `5.` are C literals; Rust's parser wants a digit on both sides of
+/// the point, so the spelling gains the missing zero and keeps its exponent.
+fn normalized_float(number: &str) -> String {
+    let (mantissa, exponent) =
+        match number.find(|character: char| character == 'e' || character == 'E') {
+            Some(at) => (&number[..at], &number[at..]),
+            None => (number, ""),
+        };
+    let mut mantissa = mantissa.to_string();
+    if mantissa.starts_with('.') {
+        mantissa.insert(0, '0');
+    }
+    if mantissa.ends_with('.') {
+        mantissa.push('0');
+    }
+    format!("{mantissa}{exponent}")
+}
+
+/// Whether the body applies one parameter to two different argument lists.
+///
+/// `#define LIST(X) X(a) X(b)` is a list macro: the same parameter is applied
+/// with different arguments, which is how a source enumerates variants. It is
+/// a class of its own because its target is per-use expansion, not a function
+/// (document 05 section 7.1).
+fn is_x_macro(body: &str, params: &[String]) -> bool {
+    params.iter().any(|param| {
+        let mut arguments: Vec<String> = Vec::new();
+        for argument in applications(body, param) {
+            if !arguments.contains(&argument) {
+                arguments.push(argument);
+            }
+        }
+        arguments.len() > 1
+    })
+}
+
+/// The argument text of every `param(...)` application in `body`.
+fn applications(body: &str, param: &str) -> Vec<String> {
+    let chars: Vec<char> = body.chars().collect();
+    let target: Vec<char> = param.chars().collect();
+    let mut found = Vec::new();
+    if target.is_empty() || chars.len() < target.len() {
+        return found;
+    }
+    let mut index = 0;
+    while index + target.len() <= chars.len() {
+        let matches = chars[index..index + target.len()] == target[..];
+        let before_ok = index == 0 || !is_ident_char(chars[index - 1]);
+        let after = index + target.len();
+        let after_ok = after == chars.len() || !is_ident_char(chars[after]);
+        if !matches || !before_ok || !after_ok {
+            index += 1;
+            continue;
+        }
+        let mut open = after;
+        while open < chars.len() && chars[open].is_whitespace() {
+            open += 1;
+        }
+        if open >= chars.len() || chars[open] != '(' {
+            index = after;
+            continue;
+        }
+        let start = open + 1;
+        let mut depth = 0usize;
+        let mut end = start;
+        while end < chars.len() {
+            match chars[end] {
+                '(' => depth += 1,
+                ')' => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                _ => {}
+            }
+            end += 1;
+        }
+        let argument: String = chars[start..end].iter().collect();
+        found.push(argument.trim().to_string());
+        index = end + 1;
+    }
+    found
+}
+
 /// Split `text` after its prefix and digit run, the way `split_radix` does.
 fn split_radix(
     text: &str,
@@ -714,6 +853,45 @@ mod tests {
         assert!(constant(&definition("EXPR", None, "1 + 2")).is_none());
     }
 
+    #[test]
+    fn float_literals_keep_their_exponent_and_sign() {
+        let exponent = constant(&definition("SCALE", None, "1e9")).expect("an exponent");
+        assert_eq!(exponent.value, ConstantValue::Float(1e9));
+        assert_eq!(
+            exponent.ty,
+            ConstantType::Float {
+                bits: 64,
+                spelling: "double"
+            }
+        );
+
+        let negative = constant(&definition("TEMP", None, "-2.5f")).expect("a negated float");
+        assert_eq!(negative.value, ConstantValue::Float(-2.5));
+        assert_eq!(
+            negative.ty,
+            ConstantType::Float {
+                bits: 32,
+                spelling: "float"
+            }
+        );
+
+        let bare = constant(&definition("HALF", None, ".5")).expect("a bare mantissa");
+        assert_eq!(bare.value, ConstantValue::Float(0.5));
+    }
+
+    #[test]
+    fn a_list_macro_is_classified_by_name() {
+        assert_eq!(
+            classification(&definition("VALUES", Some(vec!["X"]), "X(1) X(2)")),
+            MacroClass::XMacro
+        );
+        assert_eq!(
+            classification(&definition("SQUARE", Some(vec!["x"]), "( ( x ) * ( x ) )")),
+            MacroClass::FnExprMultiEval,
+            "a repeated parameter that is not applied is not a list macro"
+        );
+    }
+
     fn classification(item: &MacroDef) -> MacroClass {
         classify(item)
     }
@@ -722,6 +900,9 @@ mod tests {
     fn guards_and_toggles_are_separate_classes() {
         assert!(is_include_guard("CASE_H"));
         assert!(is_include_guard("CASE_HPP"));
+        assert!(is_include_guard("CASE_HPP_"));
+        assert!(is_include_guard("CASE_HXX_"));
+        assert!(is_include_guard("CASE_H_INCLUDED__"));
         assert!(!is_include_guard("USE_FAST"));
         assert_eq!(
             classification(&definition("CASE_H", None, "")),

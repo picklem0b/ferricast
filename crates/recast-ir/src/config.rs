@@ -89,15 +89,27 @@ pub fn platform_cfg(name: &str) -> Option<&'static str> {
     Some(match name {
         "__linux__" | "__linux" => "target_os = \"linux\"",
         "__APPLE__" => "target_os = \"macos\"",
-        "_WIN32" | "_WIN64" | "__CYGWIN__" => "target_os = \"windows\"",
+        "_WIN32" | "_WIN64" | "__CYGWIN__" | "__MINGW32__" | "__MINGW64__" => {
+            "target_os = \"windows\""
+        }
         "__FreeBSD__" => "target_os = \"freebsd\"",
+        "__NetBSD__" => "target_os = \"netbsd\"",
+        "__OpenBSD__" => "target_os = \"openbsd\"",
+        "__DragonFly__" => "target_os = \"dragonfly\"",
+        "__sun" => "target_os = \"solaris\"",
+        "__HAIKU__" => "target_os = \"haiku\"",
         "__ANDROID__" => "target_os = \"android\"",
+        "__EMSCRIPTEN__" => "target_os = \"emscripten\"",
         "__unix__" => "unix",
-        "__x86_64__" | "_M_X64" => "target_arch = \"x86_64\"",
+        "__x86_64__" | "_M_X64" | "__amd64__" => "target_arch = \"x86_64\"",
         "__i386__" | "_M_IX86" => "target_arch = \"x86\"",
-        "__aarch64__" | "_M_ARM64" => "target_arch = \"aarch64\"",
+        "__aarch64__" | "_M_ARM64" | "__arm64__" => "target_arch = \"aarch64\"",
         "__arm__" => "target_arch = \"arm\"",
-        "__wasm__" => "target_arch = \"wasm32\"",
+        "__wasm__" | "__wasm32__" => "target_arch = \"wasm32\"",
+        "__powerpc64__" => "target_arch = \"powerpc64\"",
+        "__riscv" => "target_arch = \"riscv64\"",
+        "__s390x__" => "target_arch = \"s390x\"",
+        "__mips__" => "target_arch = \"mips\"",
         _ => return None,
     })
 }
@@ -123,15 +135,20 @@ impl ConfigCondition {
         ConfigCondition::Atom(ConfigAtom::new(name, kind))
     }
 
-    /// A conjunction, simplified so an empty or unconditional child disappears.
+    /// A conjunction, simplified so an empty or unconditional child disappears
+    /// and a repeated conjunct appears once (`X && X` is `X`).
     pub fn all(conditions: Vec<ConfigCondition>) -> Self {
-        let mut kept = Vec::new();
+        let mut kept: Vec<ConfigCondition> = Vec::new();
         for condition in conditions {
             match condition {
                 ConfigCondition::Always => {}
                 ConfigCondition::Never => return ConfigCondition::Never,
-                ConfigCondition::All(inner) => kept.extend(inner),
-                other => kept.push(other),
+                ConfigCondition::All(inner) => {
+                    for child in inner {
+                        push_unique(&mut kept, child);
+                    }
+                }
+                other => push_unique(&mut kept, other),
             }
         }
         match kept.len() {
@@ -143,13 +160,17 @@ impl ConfigCondition {
 
     /// A disjunction, simplified the same way as [`ConfigCondition::all`].
     pub fn any(conditions: Vec<ConfigCondition>) -> Self {
-        let mut kept = Vec::new();
+        let mut kept: Vec<ConfigCondition> = Vec::new();
         for condition in conditions {
             match condition {
                 ConfigCondition::Never => {}
                 ConfigCondition::Always => return ConfigCondition::Always,
-                ConfigCondition::Any(inner) => kept.extend(inner),
-                other => kept.push(other),
+                ConfigCondition::Any(inner) => {
+                    for child in inner {
+                        push_unique(&mut kept, child);
+                    }
+                }
+                other => push_unique(&mut kept, other),
             }
         }
         match kept.len() {
@@ -253,8 +274,64 @@ impl ConfigCondition {
     }
 }
 
+/// Push `condition` unless the same condition is already kept.
+///
+/// The formulas here are pure booleans, so `X && X` and `X || X` are `X`; the
+/// exporter records the same test twice whenever a source writes
+/// `defined(FOO) && FOO`.
+fn push_unique(kept: &mut Vec<ConfigCondition>, condition: ConfigCondition) {
+    if !kept.contains(&condition) {
+        kept.push(condition);
+    }
+}
+
 impl std::fmt::Display for ConfigCondition {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(&self.render())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{platform_cfg, AtomKind, ConfigCondition};
+
+    fn feature(name: &str) -> ConfigCondition {
+        ConfigCondition::atom(name, AtomKind::Feature)
+    }
+
+    #[test]
+    fn a_repeated_conjunct_is_one_conjunct() {
+        let condition = ConfigCondition::all(vec![feature("FOO"), feature("FOO")]);
+        assert_eq!(condition.render(), "FOO");
+
+        let condition = ConfigCondition::any(vec![feature("FOO"), feature("BAR"), feature("FOO")]);
+        assert_eq!(condition.render(), "FOO || BAR");
+    }
+
+    #[test]
+    fn opposite_terms_are_not_folded_together() {
+        let condition = ConfigCondition::all(vec![
+            feature("FOO"),
+            ConfigCondition::negate(feature("FOO")),
+        ]);
+        assert_eq!(
+            condition.render(),
+            "FOO && !FOO",
+            "only identical conjuncts are folded"
+        );
+    }
+
+    #[test]
+    fn the_platform_table_covers_the_exported_architectures() {
+        for (atom, predicate) in [
+            ("__arm64__", "target_arch = \"aarch64\""),
+            ("__amd64__", "target_arch = \"x86_64\""),
+            ("__wasm32__", "target_arch = \"wasm32\""),
+            ("__MINGW64__", "target_os = \"windows\""),
+            ("__NetBSD__", "target_os = \"netbsd\""),
+        ] {
+            assert_eq!(platform_cfg(atom), Some(predicate), "{atom}");
+        }
+        assert_eq!(platform_cfg("__plan9__"), None);
     }
 }

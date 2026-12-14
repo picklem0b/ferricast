@@ -50,9 +50,11 @@ pub fn cfg_expression(condition: &ConfigCondition) -> Result<Option<String>, Str
         ConfigCondition::All(terms) => {
             let mut predicates = Vec::with_capacity(terms.len());
             for term in terms {
-                match cfg_expression(term)? {
-                    Some(predicate) => predicates.push(predicate),
-                    None => return Ok(None),
+                // A term with no predicate holds in every configuration, so it
+                // is no constraint on the conjunction rather than a reason to
+                // drop the other conjuncts' predicates.
+                if let Some(predicate) = cfg_expression(term)? {
+                    predicates.push(predicate);
                 }
             }
             match predicates.len() {
@@ -64,6 +66,8 @@ pub fn cfg_expression(condition: &ConfigCondition) -> Result<Option<String>, Str
         ConfigCondition::Any(terms) => {
             let mut predicates = Vec::with_capacity(terms.len());
             for term in terms {
+                // One unconditional branch makes the disjunction true in every
+                // configuration, so the item needs no attribute at all.
                 match cfg_expression(term)? {
                     Some(predicate) => predicates.push(predicate),
                     None => return Ok(None),
@@ -120,7 +124,28 @@ mod tests {
             cfg_expression(&ConfigCondition::atom("__linux__", AtomKind::Platform)),
             Ok(Some("target_os = \"linux\"".to_string()))
         );
-        assert!(cfg_expression(&ConfigCondition::atom("__sun", AtomKind::Platform)).is_err());
+        assert!(cfg_expression(&ConfigCondition::atom("__plan9__", AtomKind::Platform)).is_err());
+    }
+
+    #[test]
+    fn an_unconditional_terms_is_no_constraint() {
+        let conjunction = ConfigCondition::All(vec![
+            ConfigCondition::Always,
+            feature("A"),
+            ConfigCondition::Always,
+        ]);
+        assert_eq!(
+            cfg_expression(&conjunction),
+            Ok(Some("feature = \"a\"".to_string())),
+            "`always && A` is `A`"
+        );
+
+        let disjunction = ConfigCondition::Any(vec![feature("A"), ConfigCondition::Always]);
+        assert_eq!(
+            cfg_expression(&disjunction),
+            Ok(None),
+            "`A || always` holds everywhere"
+        );
     }
 
     #[test]
