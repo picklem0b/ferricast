@@ -1,6 +1,6 @@
 # 07. Verification Specification
 
-**Trust is the product.** A translator that is mostly right is not usable in safety-critical software. This document defines how recast establishes and reports what it has and has not shown about each translated item, and how the safety gate turns those results into an accept/reject decision.
+**Trust is the product.** A translator that is mostly right is not usable in safety-critical software. This document defines how ferricast establishes and reports what it has and has not shown about each translated item, and how the safety gate turns those results into an accept/reject decision.
 
 Status: rungs V0 to V4 are **Specified**. V5 is **Research-grade**. The report schema is **Specified**.
 
@@ -120,7 +120,7 @@ The safety gate consumes all evidence and the translation's own record (tiers, u
 - **ACCEPT**: every required check passed; no items beyond profile limits.
 - **ACCEPT_WITH_NOTES**: passed, but contains items the profile allows with disclosure (for example T2 runtime checks, T3 blocks, assumed facts, unexercised functions).
 - **REJECT**: a required check failed or a profile limit was exceeded.
-- **DEGRADED** (run-level only): an internal recast error occurred in some item (document 03 section 8); a run is never ACCEPT while DEGRADED.
+- **DEGRADED** (run-level only): an internal ferricast error occurred in some item (document 03 section 8); a run is never ACCEPT while DEGRADED.
 
 ### 4.2 Item-level decision procedure
 
@@ -146,7 +146,7 @@ for each item:
 
 ### 4.4 Profiles
 
-Profiles are named policy bundles (`recast.toml`: `[gate] profile = "standard"`). Users can define their own.
+Profiles are named policy bundles (`ferricast.toml`: `[gate] profile = "standard"`). Users can define their own.
 
 | Rule                                | `strict`                              | `standard` (default)                       | `permissive` | `audit`                             |
 | ----------------------------------- | ------------------------------------- | ------------------------------------------ | ------------ | ----------------------------------- |
@@ -204,11 +204,11 @@ Forbidden wording: "proven correct," "guaranteed identical," "safe" (without qua
 - `report.sarif` (optional: findings in SARIF for IDE and CI integration)
 - `attestation.json` (optional signed statement; see 6.5)
 
-### 6.2 JSON structure (schema `recast-report/1`)
+### 6.2 JSON structure (schema `ferricast-report/1`)
 
 ```json
 {
-  "schema": "recast-report/1",
+  "schema": "ferricast-report/1",
   "run": {
     "tool_version": "1.0.0",
     "rule_set_hash": "sha256:...",
@@ -272,7 +272,7 @@ Forbidden wording: "proven correct," "guaranteed identical," "safe" (without qua
 
 - **Function coverage by tier**: functions (translated) whose max tier is `Tn`, divided by total functions in scope.
 - **LOC coverage by tier**: physical source lines of those functions, from the original source, divided by total in-scope lines (blank and comment lines excluded).
-- **Unsafe density**: `unsafe` blocks (or `unsafe` function/impl declarations) in generated code per thousand lines of generated Rust code, reported separately for generated code, `recast-rt`, and FFI boundary.
+- **Unsafe density**: `unsafe` blocks (or `unsafe` function/impl declarations) in generated code per thousand lines of generated Rust code, reported separately for generated code, `ferricast-rt`, and FFI boundary.
 - **Runtime overhead**: measured on the project's benchmarks (or a user-provided benchmark script): median of N runs (N >= 10), pinned to a single CPU where possible, release builds on both sides with the same optimization level, environment recorded. Overhead is **excluded from the determinism hash**.
 - **Macro preservation**: share of macro use sites translated as abstractions instead of expanded (document 05 section 7).
 
@@ -287,13 +287,13 @@ Forbidden wording: "proven correct," "guaranteed identical," "safe" (without qua
 
 ### 6.5 Attestation (optional)
 
-`attestation.json` contains: report hash, output crate hash, tool version, and a signature (Ed25519) from a configured key. It lets a customer prove to an auditor that a given crate came from a given run. Key management is the customer's responsibility; recast never generates keys implicitly.
+`attestation.json` contains: report hash, output crate hash, tool version, and a signature (Ed25519) from a configured key. It lets a customer prove to an auditor that a given crate came from a given run. Key management is the customer's responsibility; ferricast never generates keys implicitly.
 
 ---
 
 ## 7. Test and verification artifacts
 
-Under `recast-out/verify/`:
+Under `ferricast-out/verify/`:
 
 ```
 verify/

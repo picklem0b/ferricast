@@ -1,6 +1,6 @@
 # 10. Testing and Corpus
 
-How recast itself is tested. A translator is only as trustworthy as its own test suite. This document defines test layers, the benchmark corpus, the metrics tracked, and the release criteria.
+How ferricast itself is tested. A translator is only as trustworthy as its own test suite. This document defines test layers, the benchmark corpus, the metrics tracked, and the release criteria.
 
 Status: **Specified**. Corpus contents are named targets; the builder selects exact versions and pins them.
 
@@ -8,18 +8,18 @@ Status: **Specified**. Corpus contents are named targets; the builder selects ex
 
 ## 1. Test layers
 
-| Layer                      | Scope                                                              | Examples                                                                  | Runs                                   |
-| -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------- |
-| L1 Unit                    | One function or module in one crate                                | IR validators, solver encodings, format-string parser, rule preconditions | Every commit                           |
-| L2 Golden                  | Input C/C++ snippet to expected Rust output, byte-exact            | One golden per translation rule (`TR-nnn`), per idiom (`IDM-nnn`)         | Every commit                           |
-| L3 Analysis ground truth   | Snippet plus hand-labeled expected facts                           | Ownership, nullability, extent, alias, UB labels                          | Every commit                           |
-| L4 Behavioral differential | Snippet compiled and run in both languages, outputs compared       | Arithmetic, control flow, strings, containers                             | Every commit (small), nightly (large)  |
-| L5 Property-based          | Generated programs from a grammar; compare original and translated | Random expression trees, random struct/array manipulations                | Nightly                                |
-| L6 Corpus                  | Real open-source projects translated end to end                    | See section 3                                                             | Nightly / weekly                       |
-| L7 Soundness validation    | Dynamic check that `Proven` facts never contradicted               | Shadow-tracking instrumented runs                                         | Weekly                                 |
-| L8 Robustness              | Malformed, huge, hostile inputs                                    | Crash and resource tests                                                  | Nightly                                |
-| L9 Determinism             | Same inputs, two runs, various `--jobs`                            | Byte-compare outputs                                                      | Every commit (small), nightly (corpus) |
-| L10 Performance of recast  | Throughput and memory of the tool                                  | Lines per second per stage                                                | Weekly                                 |
+| Layer                        | Scope                                                              | Examples                                                                  | Runs                                   |
+| ---------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------- |
+| L1 Unit                      | One function or module in one crate                                | IR validators, solver encodings, format-string parser, rule preconditions | Every commit                           |
+| L2 Golden                    | Input C/C++ snippet to expected Rust output, byte-exact            | One golden per translation rule (`TR-nnn`), per idiom (`IDM-nnn`)         | Every commit                           |
+| L3 Analysis ground truth     | Snippet plus hand-labeled expected facts                           | Ownership, nullability, extent, alias, UB labels                          | Every commit                           |
+| L4 Behavioral differential   | Snippet compiled and run in both languages, outputs compared       | Arithmetic, control flow, strings, containers                             | Every commit (small), nightly (large)  |
+| L5 Property-based            | Generated programs from a grammar; compare original and translated | Random expression trees, random struct/array manipulations                | Nightly                                |
+| L6 Corpus                    | Real open-source projects translated end to end                    | See section 3                                                             | Nightly / weekly                       |
+| L7 Soundness validation      | Dynamic check that `Proven` facts never contradicted               | Shadow-tracking instrumented runs                                         | Weekly                                 |
+| L8 Robustness                | Malformed, huge, hostile inputs                                    | Crash and resource tests                                                  | Nightly                                |
+| L9 Determinism               | Same inputs, two runs, various `--jobs`                            | Byte-compare outputs                                                      | Every commit (small), nightly (corpus) |
+| L10 Performance of ferricast | Throughput and memory of the tool                                  | Lines per second per stage                                                | Weekly                                 |
 
 ### 1.1 L2 golden tests
 
@@ -55,7 +55,7 @@ Instrument original programs with a shadow runtime that tracks, per allocation, 
 
 ### 1.6 L8 robustness
 
-- Fuzz the exporter schema reader and the frontend with mutated `recast-ast/1` files.
+- Fuzz the exporter schema reader and the frontend with mutated `ferricast-ast/1` files.
 - Pathological inputs: deeply nested expressions, huge arrays, 100k-line generated files, giant macros, recursion in templates, circular includes, invalid UTF-8 in comments and strings, `#include` of missing files.
 - Resource limits: tool MUST fail with a clear error, not hang or exhaust memory (limits configurable).
 
@@ -65,7 +65,7 @@ Run each corpus project twice with different `--jobs`, different working directo
 
 ---
 
-## 2. Test infrastructure (`recast-testkit`)
+## 2. Test infrastructure (`ferricast-testkit`)
 
 - Snippet harness: compile with Clang, run, capture observable behavior.
 - Golden runner and bless tool.
@@ -117,7 +117,7 @@ than by being read as C.
 
 ### 3.3 Known-hard corpus (expected to flag, never to silently mistranslate)
 
-Programs deliberately using: `setjmp/longjmp`, computed goto, type punning through unions, inline assembly, signal handlers, placement new, custom allocators, `volatile` MMIO, self-modifying pointer tricks. For each, the **expected result is a specific flag**, and tests assert that recast flags it with the right code and does not produce wrong Rust.
+Programs deliberately using: `setjmp/longjmp`, computed goto, type punning through unions, inline assembly, signal handlers, placement new, custom allocators, `volatile` MMIO, self-modifying pointer tricks. For each, the **expected result is a specific flag**, and tests assert that ferricast flags it with the right code and does not produce wrong Rust.
 
 ### 3.4 Vulnerability regression corpus
 
@@ -130,7 +130,7 @@ Small programs reproducing classic memory bugs (use-after-free, double free, buf
 ### 3.5 Corpus management
 
 - All versions pinned by commit hash in `corpus/manifest.toml`; checksums stored.
-- Each project has a `corpus/<name>/recast.toml` and `contracts.toml` maintained alongside.
+- Each project has a `corpus/<name>/ferricast.toml` and `contracts.toml` maintained alongside.
 - Expected-verdict manifests record the current known state (tier distribution, flagged counts); regressions beyond a tolerance fail the nightly run.
 - No corpus source is committed; it is fetched by script into a cache.
 
@@ -164,6 +164,8 @@ Tracked per run, per project, and over time:
 
 A suite of **mutants** applied to generated Rust: change `<` to `<=`, drop a wrapping operation, swap argument order, remove a bounds guard, flip a tier choice, reorder destruction. The verifier must reject each mutant that changes observable behavior on at least one covered input. Report the kill rate per rung (V2, V3, V4). Mutants surviving all rungs are either equivalent mutants (reviewed and tagged) or evidence of weak verification; the latter produce new tests.
 
+The harness in `ferricast-verify` applies operator mutations to the generated library and rebuilds it against every input set the ladder executed: the V2 calls, the V2 property sweeps and the V3 fuzz driver, each compared with the C output for the same inputs. A kill is attributed to the first rung whose inputs disagree, and every mutant build and run carries the checked configuration (overflow checks, debug assertions), so a panic or a timeout is a V4 checked kill as well as a behavioral one and is counted under `killed_by_check`. A mutant the build rejects is a kill too, counted under `killed_by_compile`, but it is not behavioral evidence; `killed` is the sum of the per-rung behavioral counts and the build rejections, so the arithmetic is visible in the report. `ferricast-out/verify/mutants/kills.tsv` records the rung, the cause and the mutation for every kill, with `compile`/`build` in the rung and cause columns for a build rejection, and a survivor is listed in the report. `ci/m3-mutation.sh` asserts the 98% M3 threshold on the M2 corpus and prints the per-rung and build-rejection totals.
+
 ---
 
 ## 6. Release criteria
@@ -185,8 +187,9 @@ A release candidate MUST satisfy:
 | -------- | ------------ | ------------------------------------------------------------------------- |
 | Fast     | Every commit | Build, L1, L2, L3, small L4, small L9, lints, docs check                  |
 | Nightly  | Scheduled    | L4 full, L5, L6 (small and medium corpus), L8, L9 corpus, mutation subset |
-| Weekly   | Scheduled    | L6 full corpus, L7, L10, full mutation suite, fuzzing campaigns           |
-| Release  | Tag          | Everything plus reproducible-build check and artifact signing             |
+| Weekly   | Scheduled    | L6 full corpus, L7, L10, full mutation suite, fuzzing campaigns           || Release  | Tag          | Everything plus reproducible-build check and artifact signing |
+
+The `miri` job in `.github/workflows/ci.yml` runs V4's Miri target on a nightly toolchain for every push and pull request; `ci/miri.sh` fails if Miri records a note instead of a pass.
 
 Failures in Nightly or Weekly create tracked issues automatically with the reproducer attached.
 

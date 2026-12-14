@@ -1,5 +1,5 @@
 {
-  "schema": "recast-ast/1",
+  "schema": "ferricast-ast/1",
   "target": {
     "triple": "aarch64-unknown-linux-gnu",
     "pointer_bits": 64,
@@ -124,7 +124,7 @@
                   ]
                 },
                 "span": {
-                  "file": "/root/recast/tests/fixtures/typedef.c",
+                  "file": "/root/ferricast/tests/fixtures/typedef.c",
                   "line": 7,
                   "column": 10
                 }
@@ -164,7 +164,7 @@
                   "implicit": true
                 },
                 "span": {
-                  "file": "/root/recast/tests/fixtures/typedef.c",
+                  "file": "/root/ferricast/tests/fixtures/typedef.c",
                   "line": 8,
                   "column": 5
                 }
@@ -293,7 +293,7 @@
                   }
                 },
                 "span": {
-                  "file": "/root/recast/tests/fixtures/typedef.c",
+                  "file": "/root/ferricast/tests/fixtures/typedef.c",
                   "line": 12,
                   "column": 5
                 }
@@ -320,7 +320,7 @@
                 "spelling": "int"
               },
               "span": {
-                "file": "/root/recast/tests/fixtures/typedef.c",
+                "file": "/root/ferricast/tests/fixtures/typedef.c",
                 "line": 2,
                 "column": 9
               }
@@ -334,7 +334,7 @@
                 "spelling": "int"
               },
               "span": {
-                "file": "/root/recast/tests/fixtures/typedef.c",
+                "file": "/root/ferricast/tests/fixtures/typedef.c",
                 "line": 3,
                 "column": 9
               }
@@ -343,7 +343,7 @@
           "size": 8,
           "align": 4,
           "span": {
-            "file": "/root/recast/tests/fixtures/typedef.c",
+            "file": "/root/ferricast/tests/fixtures/typedef.c",
             "line": 1,
             "column": 9
           }

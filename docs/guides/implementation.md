@@ -1,12 +1,12 @@
 # 15. Builder Brief
 
-Instructions for the AI (or any engineer) building recast from this document set. Read this file second, right after `docs/README.md`.
+Instructions for the AI (or any engineer) building ferricast from this document set. Read this file second, right after `docs/README.md`.
 
 ---
 
 ## 1. Mission in one paragraph
 
-Build **recast**: a deterministic translator from C/C++ to Rust that (1) understands memory ownership well enough to emit safe Rust wherever it can prove it, (2) falls back to clearly labeled runtime-checked, contained-unsafe, or preserved-original forms where it cannot, and (3) verifies every result against the original program and reports honestly what was and was not established. Trust is the product.
+Build **ferricast**: a deterministic translator from C/C++ to Rust that (1) understands memory ownership well enough to emit safe Rust wherever it can prove it, (2) falls back to clearly labeled runtime-checked, contained-unsafe, or preserved-original forms where it cannot, and (3) verifies every result against the original program and reports honestly what was and was not established. Trust is the product.
 
 ## 2. Reading order
 
@@ -43,7 +43,7 @@ Do not begin a milestone until the previous exit criteria hold.
 | Area                 | Choice                                                             |
 | -------------------- | ------------------------------------------------------------------ |
 | Core language        | Rust (stable, pinned), workspace of crates (document 03 section 5) |
-| Frontend exporter    | C++ with Clang LibTooling, emitting `recast-ast/1` JSON            |
+| Frontend exporter    | C++ with Clang LibTooling, emitting `ferricast-ast/1` JSON         |
 | Solver               | Z3 behind `ConstraintSolver`                                       |
 | Rust code generation | Internal Rust AST printed via `prettyplease`/`rustfmt`             |
 | Serialization        | `serde` with canonical ordering                                    |
@@ -58,7 +58,7 @@ Do not begin a milestone until the previous exit criteria hold.
 ## 6. First week of work (concrete)
 
 1. Create the workspace and CI per document 03 and 11 (M0).
-2. Define `recast-ast/1` and the TIR types; write the validator for the ten invariants (document 04).
+2. Define `ferricast-ast/1` and the TIR types; write the validator for the ten invariants (document 04).
 3. Write the exporter for functions with integer parameters and arithmetic.
 4. Frontend: AST to TIR; dump format; golden tests for the dump.
 5. Translator: emit `checksum` (example 1) and `sum` (example 2, using hand-set facts at first).
@@ -72,7 +72,7 @@ Do not begin a milestone until the previous exit criteria hold.
 - Document references updated (rule IDs, config keys, finding codes).
 - Determinism test passes.
 - If it touches translation or analysis: corpus metrics not regressed; L7 soundness clean.
-- No new `unsafe` in generated output without a SAFETY comment and test; no new `unsafe` in `recast-rt` outside `ffi`/`raw`.
+- No new `unsafe` in generated output without a SAFETY comment and test; no new `unsafe` in `ferricast-rt` outside `ffi`/`raw`.
 
 ## 8. When stuck
 
@@ -96,9 +96,9 @@ Do not begin a milestone until the previous exit criteria hold.
 ## 10. Output the builder must produce
 
 - The workspace and crates of document 03, building and tested.
-- `recast` binary with commands of document 09.
-- `recast-rt` runtime crate.
+- `ferricast` binary with commands of document 09.
+- `ferricast-rt` runtime crate.
 - Models (`models/libc.toml`, `models/posix.toml`, `models/cxx-std.toml`).
 - Test corpus scripts and manifests (document 10).
-- Reports conforming to `recast-report/1`.
+- Reports conforming to `ferricast-report/1`.
 - Updated documents and ADRs reflecting every decision made during the build.

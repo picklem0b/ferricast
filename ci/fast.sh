@@ -6,8 +6,8 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-cargo build --quiet -p recast-cli
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -17,15 +17,15 @@ for name in add sum checksum; do
   cp "tests/fixtures/ast/$name.json" "$work/out/ast/$name.tast"
 done
 
-"$recast" analyze --out "$work/out"
-"$recast" translate --out "$work/out"
+"$ferricast" analyze --out "$work/out"
+"$ferricast" translate --out "$work/out"
 rustc --edition=2021 --crate-type=lib \
   "$work/out/rust/src/lib.rs" -o "$work/generated.rmeta"
 
 cp "$work/out/rust/src/lib.rs" "$work/first.rs"
 cp "$work/out/tir/program.tir" "$work/first.tir"
-"$recast" analyze --out "$work/out" >/dev/null
-"$recast" translate --out "$work/out" >/dev/null
+"$ferricast" analyze --out "$work/out" >/dev/null
+"$ferricast" translate --out "$work/out" >/dev/null
 
 if ! cmp -s "$work/first.tir" "$work/out/tir/program.tir"; then
   echo "determinism failure: TIR differs between two runs" >&2

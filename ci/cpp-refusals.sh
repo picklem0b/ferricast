@@ -9,14 +9,14 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-cli
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -66,7 +66,7 @@ expect_refusal() {
   local dir=$2
   checked=$((checked + 1))
   local status=0
-  "$recast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
+  "$ferricast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
     --out "$dir/out" >/dev/null 2>"$dir/err" || status=$?
   if [[ $status -ne 3 ]]; then
     echo "FAIL $name: exit $status, wanted 3" >&2
@@ -83,7 +83,7 @@ expect_refusal() {
     return 1
   fi
   refused=$((refused + 1))
-  echo "refused $name: $(tail -1 "$dir/err" | sed 's/^recast: recast-exporter failed: recast-exporter: //')"
+  echo "refused $name: $(tail -1 "$dir/err" | sed 's/^ferricast: ferricast-exporter failed: ferricast-exporter: //')"
 }
 
 # A reference parameter: as C the write-back would be lost.

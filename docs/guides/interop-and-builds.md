@@ -4,7 +4,7 @@ Real migrations are incremental. For months or years, some of a codebase is C/C+
 
 Status: the C-ABI shim approach is **Specified**. Richer C++ interop (templates and classes across the boundary) is **Outlined**.
 
-**[Research]** The boundary between old and new code is a research topic of its own. The PLDI 2026 program lists "&inator: Correct, Precise C-to-Rust Interface Translation" as a separate paper, and Google reports that safe interoperability between Rust and C++ is a core difficulty of its gradual transition strategy. recast treats the boundary as a first-class, verified artifact rather than glue.
+**[Research]** The boundary between old and new code is a research topic of its own. The PLDI 2026 program lists "&inator: Correct, Precise C-to-Rust Interface Translation" as a separate paper, and Google reports that safe interoperability between Rust and C++ is a core difficulty of its gradual transition strategy. ferricast treats the boundary as a first-class, verified artifact rather than glue.
 
 ---
 
@@ -34,14 +34,14 @@ For each exported function or type of the migrated module:
 pub extern "C" fn mylib_parse(buf: *const u8, len: usize, out: *mut Parsed) -> i32 {
     ffi_guard(|| {
         // SAFETY: caller guarantees buf is valid for len bytes (contract: buf non-null, len given)
-        let input = unsafe { recast_rt::ffi::slice_from_raw(buf, len)? };
-        let out_ref = unsafe { recast_rt::ffi::mut_from_raw(out)? };
+        let input = unsafe { ferricast_rt::ffi::slice_from_raw(buf, len)? };
+        let out_ref = unsafe { ferricast_rt::ffi::mut_from_raw(out)? };
         crate::parse::parse(input, out_ref)
     })
 }
 ```
 
-`ffi_guard` (in `recast_rt::ffi`) wraps `catch_unwind`, converts `Result`/panics to status codes, and sets `errno`-style error info retrievable through `mylib_last_error()`. 2. **C++ side**: the original public header is kept (so callers do not change). Its declarations are backed by a **generated forwarding layer**:
+`ffi_guard` (in `ferricast_rt::ffi`) wraps `catch_unwind`, converts `Result`/panics to status codes, and sets `errno`-style error info retrievable through `mylib_last_error()`. 2. **C++ side**: the original public header is kept (so callers do not change). Its declarations are backed by a **generated forwarding layer**:
 
 - Free functions: the header's inline definitions or a generated `.cpp` forwards to the `extern "C"` function.
 - Classes: a **forwarding class** with the original interface that holds an opaque handle to the Rust object and forwards each method to a generated `extern "C"` function (a pimpl pattern); constructors call `mylib_X_new`, the destructor calls `mylib_X_free`, copy semantics call `mylib_X_clone` when the Rust type is `Clone`, and moves transfer the handle.
@@ -54,15 +54,15 @@ pub extern "C" fn mylib_parse(buf: *const u8, len: usize, out: *mut Parsed) -> i
 1. **C++ side**: a generated `extern "C"` wrapper per needed function/method:
 
 ```cpp
-extern "C" int32_t recast_wrap_decode(const uint8_t* buf, size_t len, Out* out, RecastErr* err) {
+extern "C" int32_t ferricast_wrap_decode(const uint8_t* buf, size_t len, Out* out, FerricastErr* err) {
   try { *out = decode(std::span<const uint8_t>(buf, len)); return 0; }
-  catch (const std::exception& e) { recast_set_err(err, e.what()); return 1; }
-  catch (...) { recast_set_err(err, "unknown exception"); return 2; }
+  catch (const std::exception& e) { ferricast_set_err(err, e.what()); return 1; }
+  catch (...) { ferricast_set_err(err, "unknown exception"); return 2; }
 }
 ```
 
 2. **Rust side**: an `extern "C"` declaration in `src/ffi/imports.rs` plus a **safe wrapper function** with the intended Rust signature that checks preconditions, converts arguments, calls the import, and converts errors to `Result`. C-header imports of plain C APIs MAY use `bindgen`-style generation; C++ APIs go through the generated wrapper layer; `cxx` MAY be used where its type subset fits (opt-in).
-3. **Build**: wrappers are compiled into a small `recast_shims` library alongside the original objects.
+3. **Build**: wrappers are compiled into a small `ferricast_shims` library alongside the original objects.
 
 ### 2.3 Header-only and template-heavy code
 
@@ -71,7 +71,7 @@ Code that lives entirely in headers as templates cannot be exported through a C 
 1. Migrate **all users** of the template together (dependency-closed unit).
 2. Export explicit instantiations (specific type arguments) through shims.
 3. Keep the template in C++ and migrate its callers only.
-   The migration planner (`recast scan`) marks such libraries as `header-only-template` and suggests these options.
+   The migration planner (`ferricast scan`) marks such libraries as `header-only-template` and suggests these options.
 
 ---
 
@@ -85,7 +85,7 @@ Boundary rules prevent the most common source of FFI memory bugs: confusion over
 | **Mutable buffer**                         | `(T* ptr, size_t len)` -> `&mut [T]`; exclusive for the call                                                                                                                                                                                |
 | **Out parameter**                          | `T* out` non-null -> `&mut T` (must be initialized memory of type `T`; for non-trivial `T`, use construct/destroy functions)                                                                                                                |
 | **Ownership transfer to Rust**             | Pointer allocated by a documented allocator; the Rust side must know how to free it. Default: both sides use `malloc`/`free` for plain buffers; for Rust-allocated objects handed to C++, use the exported `T_free` function (never `free`) |
-| **Ownership transfer to C++**              | Rust allocates with its allocator and exports `T_free`; or uses `recast_alloc`/`recast_free` (thin wrappers over the system allocator) when the C++ side will call `free`                                                                   |
+| **Ownership transfer to C++**              | Rust allocates with its allocator and exports `T_free`; or uses `ferricast_alloc`/`ferricast_free` (thin wrappers over the system allocator) when the C++ side will call `free`                                                             |
 | **Opaque handles**                         | `typedef struct X X;` with `X_new`, `X_free`, and method functions; Rust type behind a `Box` raw pointer (`Box::into_raw` / `Box::from_raw`), null checks on every entry                                                                    |
 | **Strings**                                | `(const char* nul_terminated)` -> `&CStr`; or `(const uint8_t*, size_t)` pairs for byte strings; returned strings are either static, caller-allocated buffers (`buf, cap` -> returns required size), or owned handles with a free function  |
 | **Callbacks**                              | `(fn_ptr, void* user_data)` pairs; Rust closures are boxed behind `user_data` and a trampoline `extern "C" fn`; the API MUST define the lifetime of `user_data` and the thread on which callbacks run                                       |
@@ -129,7 +129,7 @@ A callback invoked from C++ into Rust code that then calls back into C++ is supp
 
 All `unsafe` created for the boundary lives in:
 
-- `src/ffi/exports.rs`, `src/ffi/imports.rs`, and `recast_rt::ffi`.
+- `src/ffi/exports.rs`, `src/ffi/imports.rs`, and `ferricast_rt::ffi`.
   These files are annotated and counted under "ffi_boundary_blocks" in the report. Translated business logic MUST NOT contain boundary `unsafe`.
 
 ---
@@ -141,10 +141,10 @@ For every type that crosses the boundary or is shared as plain data:
 **C++ side** (generated):
 
 ```cpp
-static_assert(sizeof(Parsed) == 40, "recast layout");
-static_assert(alignof(Parsed) == 8, "recast layout");
-static_assert(offsetof(Parsed, version) == 0, "recast layout");
-static_assert(offsetof(Parsed, flags) == 4, "recast layout");
+static_assert(sizeof(Parsed) == 40, "ferricast layout");
+static_assert(alignof(Parsed) == 8, "ferricast layout");
+static_assert(offsetof(Parsed, version) == 0, "ferricast layout");
+static_assert(offsetof(Parsed, flags) == 4, "ferricast layout");
 ```
 
 **Rust side** (generated):
@@ -171,7 +171,7 @@ Rules for shared types:
 
 ### 6.1 Input: the compilation database
 
-The primary input is `compile_commands.json`, produced by CMake (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), Bear (for Make), Bazel's compilation-database extractors, or Meson/Ninja (built-in support). Clang tooling uses this file to reproduce each file's exact flags. If none exists, `recast scan --generate-db` attempts to produce one by observing a build (for example with Bear) and records that choice.
+The primary input is `compile_commands.json`, produced by CMake (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), Bear (for Make), Bazel's compilation-database extractors, or Meson/Ninja (built-in support). Clang tooling uses this file to reproduce each file's exact flags. If none exists, `ferricast scan --generate-db` attempts to produce one by observing a build (for example with Bear) and records that choice.
 
 ### 6.2 Output: how the Rust crate is built
 
@@ -181,18 +181,18 @@ The primary input is `compile_commands.json`, produced by CMake (`-DCMAKE_EXPORT
 
 ### 6.3 Integrating with the existing build
 
-| Build system     | Integration                                                                                                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| CMake            | Generate `cmake/recast_<module>.cmake` using the **Corrosion** module (imports Cargo crates as CMake targets); the module's C++ sources are removed from the target and replaced by the imported Rust static library plus generated forwarding sources |
-| Bazel            | Generate `BUILD.bazel` rules using `rules_rust` (`rust_static_library`) and `cc_library` for shims                                                                                                                                                     |
-| Make / Autotools | Generate a `recast.mk` fragment that invokes `cargo build`, then adds the static library and shim objects to the link line                                                                                                                             |
-| Meson            | Generate a `subproject` or custom target invoking Cargo                                                                                                                                                                                                |
-| Custom           | `recast export-build --template custom` produces the list of objects, flags and libraries so the user's build can be adapted                                                                                                                           |
+| Build system     | Integration                                                                                                                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CMake            | Generate `cmake/ferricast_<module>.cmake` using the **Corrosion** module (imports Cargo crates as CMake targets); the module's C++ sources are removed from the target and replaced by the imported Rust static library plus generated forwarding sources |
+| Bazel            | Generate `BUILD.bazel` rules using `rules_rust` (`rust_static_library`) and `cc_library` for shims                                                                                                                                                        |
+| Make / Autotools | Generate a `ferricast.mk` fragment that invokes `cargo build`, then adds the static library and shim objects to the link line                                                                                                                             |
+| Meson            | Generate a `subproject` or custom target invoking Cargo                                                                                                                                                                                                   |
+| Custom           | `ferricast export-build --template custom` produces the list of objects, flags and libraries so the user's build can be adapted                                                                                                                           |
 
 All integrations expose a switch:
 
 ```
--DRECAST_USE_RUST_<MODULE>=ON|OFF
+-DFERRICAST_USE_RUST_<MODULE>=ON|OFF
 ```
 
 When `OFF`, the original C++ sources build as before. This is how A/B comparison and rollback are achieved (G-I6).
@@ -200,7 +200,7 @@ When `OFF`, the original C++ sources build as before. This is how A/B comparison
 ### 6.4 Link details
 
 - Symbol visibility: exports use `#[no_mangle]` and explicit export lists; internal symbols are hidden.
-- Link order: Rust static libraries typically need system libraries (`-ldl -lpthread -lm` on Linux); `recast export-build` obtains the list from `cargo rustc -- --print native-static-libs` and records it.
+- Link order: Rust static libraries typically need system libraries (`-ldl -lpthread -lm` on Linux); `ferricast export-build` obtains the list from `cargo rustc -- --print native-static-libs` and records it.
 - Duplicate runtime concerns: multiple Rust static libraries in one process duplicate the Rust standard library; the integration produces **one** Rust static library per final binary (workspace merged) or uses `cdylib` boundaries.
 - LTO across languages is an optional optimization when LLVM versions match (Clang and rustc built against compatible LLVM); not required.
 - Cross-compilation: the target triple recorded in the `Target` MUST match the Rust target triple used; the tool refuses to generate the build integration if they disagree.
@@ -211,7 +211,7 @@ When `OFF`, the original C++ sources build as before. This is how A/B comparison
 
 The unit of migration is a **module**: a set of translation units, headers and tests with an identifiable dependency boundary.
 
-### 7.1 Planning (`recast scan` and `recast plan`)
+### 7.1 Planning (`ferricast scan` and `ferricast plan`)
 
 1. Build the include and call graph; compute module candidates (directory, library target, or user-defined groups).
 2. Rank modules for migration order using: dependency leafness (fewest outgoing dependencies first), size, test coverage, share of constructs by feasibility tier (from a quick analysis pass), and exposure (public API breadth).
@@ -219,10 +219,10 @@ The unit of migration is a **module**: a set of translation units, headers and t
 
 ### 7.2 Execution loop per module
 
-1. **Contracts**: author or review `recast-contracts.toml` entries for the module's API (the tool proposes a draft from analysis with confidence labels).
+1. **Contracts**: author or review `ferricast-contracts.toml` entries for the module's API (the tool proposes a draft from analysis with confidence labels).
 2. **Translate** the module (dependencies already migrated are used as Rust crates; unmigrated dependencies are accessed through Direction B shims).
 3. **Generate shims and headers** (Direction A for the module's exports).
-4. **Swap** in the build behind `RECAST_USE_RUST_<MODULE>`.
+4. **Swap** in the build behind `FERRICAST_USE_RUST_<MODULE>`.
 5. **Link-swap tests**: run the original test suite against the Rust-backed build.
 6. **Differential and fuzz verification** (document 07).
 7. **Gate** per profile; review the report.
@@ -249,9 +249,9 @@ Migrate **bottom-up** over the module dependency graph where possible: leaves fi
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Exported function            | `<lib>_<module>_<name>` (for overloaded C++ functions, `<lib>_<module>_<name>_<paramtypes>`); stable across runs |
 | Opaque type                  | `<Lib><Type>` with `_new`, `_free`, and `_<method>` functions                                                    |
-| Wrapper in C++ (Direction B) | `recast_wrap_<mangled-unique-name>`                                                                              |
+| Wrapper in C++ (Direction B) | `ferricast_wrap_<mangled-unique-name>`                                                                           |
 | Error retrieval              | `<lib>_last_error()` returning a thread-local C string                                                           |
-| Allocation bridge            | `recast_alloc`, `recast_free`                                                                                    |
+| Allocation bridge            | `ferricast_alloc`, `ferricast_free`                                                                              |
 
 Names are derived from the TIR `ItemId` and stable settings so they do not change when unrelated code changes.
 

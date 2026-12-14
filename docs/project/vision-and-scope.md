@@ -16,11 +16,11 @@ Rust offers memory safety with no garbage collector, so it is the natural target
 1. **Faithful transliterators** (for example C2Rust) that preserve behavior but emit `unsafe`, C-shaped Rust. The result compiles and runs, but gives no memory-safety benefit until someone manually lifts it.
 2. **Research prototypes** (ownership-guided translation, LLM-assisted pipelines, safe C++ translation) that achieve safety on parts of the problem but are not packaged as a product with verification evidence a regulated customer can audit.
 
-**[Research]** The closest recent result for C++ is _Cpp2Rust_ (PLDI 2026), which translates C++ into functionally equivalent memory-safe Rust by inserting runtime-enforced ownership and mutability checks, reporting about 2% overhead on one benchmark and about 6x slowdown on another dominated by pointer arithmetic. That trade-off (safety bought with runtime checks) is a core design input to recast.
+**[Research]** The closest recent result for C++ is _Cpp2Rust_ (PLDI 2026), which translates C++ into functionally equivalent memory-safe Rust by inserting runtime-enforced ownership and mutability checks, reporting about 2% overhead on one benchmark and about 6x slowdown on another dominated by pointer arithmetic. That trade-off (safety bought with runtime checks) is a core design input to ferricast.
 
-## 2. What recast is
+## 2. What ferricast is
 
-recast is a **source-to-source translator plus verifier plus migration helper**:
+ferricast is a **source-to-source translator plus verifier plus migration helper**:
 
 1. **Translator.** Reads C/C++ and emits Rust. The translation is rule-based and deterministic.
 2. **Verifier.** Checks every output against the original with a layered set of techniques, and records exactly what was and was not established.
@@ -28,9 +28,9 @@ recast is a **source-to-source translator plus verifier plus migration helper**:
 
 The product the customer receives is the combination of the Rust output and the **verification report**. In safety-critical and regulated settings the report is as important as the code, because it is the evidence that the migration did not change behavior.
 
-## 3. What recast is not
+## 3. What ferricast is not
 
-- It is **not a new programming language.** Nobody writes recast source.
+- It is **not a new programming language.** Nobody writes ferricast source.
 - It is **not a code assistant** that explains errors or suggests fixes interactively.
 - It is **not a one-click trust button.** Every output passes through the safety gate or is rejected.
 - It is **not an AI product.** The core path contains no machine-learning components (see ADR-003). An optional AI layer is a late-stage extension that can only propose, never decide.
@@ -38,7 +38,7 @@ The product the customer receives is the combination of the Rust output and the 
 
 ## 4. Users and use cases
 
-| User                                                               | Need                                                                                   | What recast gives them                                       |
+| User                                                               | Need                                                                                   | What ferricast gives them                                    |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Security or platform team at a company with a large C/C++ codebase | A defensible plan to reduce memory-safety exposure and satisfy a memory-safety roadmap | Module-by-module migration with evidence                     |
 | Defense and government contractors                                 | Auditable migration of legacy code to memory-safe languages                            | Deterministic output, signed verification report             |
@@ -66,9 +66,9 @@ The product the customer receives is the combination of the Rust output and the 
 
 - Translating _every_ valid C++ program. Heavy template metaprogramming, inline assembly, `setjmp`/`longjmp`, and some forms of type punning are outside automatic translation (see section 8).
 - Matching hand-tuned performance on pointer-intensive code in early milestones. Runtime-checked fallbacks cost performance by design, and the report quantifies it.
-- Translating build systems wholesale. recast integrates with existing builds; it does not replace them.
+- Translating build systems wholesale. ferricast integrates with existing builds; it does not replace them.
 - Translating other languages (Objective-C, Fortran, and so on).
-- Proving general equivalence of arbitrary programs. recast claims only what its verification layers actually establish (see `docs/architecture/verification.md`).
+- Proving general equivalence of arbitrary programs. ferricast claims only what its verification layers actually establish (see `docs/architecture/verification.md`).
 
 ## 7. Principles
 
@@ -79,11 +79,11 @@ The product the customer receives is the combination of the Rust output and the 
 5. **Preserve behavior, then improve form.** Correct first output, then an idiom pass that is itself verified.
 6. **Migrate in steps.** The unit of migration is a module or library with a defined boundary.
 7. **Fail loudly and locally.** When a function cannot be translated, only that function degrades (to a flagged FFI stub); the rest of the crate still builds.
-8. **Prior art is a resource, not a dependency of the core path.** Learn from C2Rust, Crown, Laertes, Hayroll and Cpp2Rust; do not make recast's correctness depend on code or models whose behavior cannot be audited.
+8. **Prior art is a resource, not a dependency of the core path.** Learn from C2Rust, Crown, Laertes, Hayroll and Cpp2Rust; do not make ferricast's correctness depend on code or models whose behavior cannot be audited.
 
 ## 8. Supported language subset
 
-The full C++ language is too large to target at once. recast defines **language levels**. Each level is a strict superset of the previous one. Milestones in `docs/project/roadmap.md` map to these levels.
+The full C++ language is too large to target at once. ferricast defines **language levels**. Each level is a strict superset of the previous one. Milestones in `docs/project/roadmap.md` map to these levels.
 
 ### Level L0: Well-behaved C
 
@@ -139,7 +139,7 @@ These numbers are targets, not guarantees. The measured values for each run are 
 
 ## 10. Positioning relative to alternatives
 
-| Alternative                     | Strength                              | Weakness recast addresses                        |
+| Alternative                     | Strength                              | Weakness ferricast addresses                     |
 | ------------------------------- | ------------------------------------- | ------------------------------------------------ |
 | Manual rewrite                  | Highest idiom quality                 | Slow, expensive, introduces new bugs             |
 | C2Rust-style transliteration    | Behavior-preserving, mature           | Output is `unsafe`; no safety gain by itself     |
@@ -147,4 +147,4 @@ These numbers are targets, not guarantees. The measured values for each run are 
 | LLM-only translation            | Often produces idiomatic code quickly | Unreliable and unauditable on its own            |
 | Do nothing and add sanitizers   | Zero migration cost                   | Finds bugs that happen; cannot rule out the rest |
 
-recast's niche is **auditable, deterministic migration with evidence**, designed for customers who must justify the result to a regulator or auditor.
+ferricast's niche is **auditable, deterministic migration with evidence**, designed for customers who must justify the result to a regulator or auditor.

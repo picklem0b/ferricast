@@ -5,10 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
-use recast_frontend::lower;
-use recast_schema::Ast;
-use recast_testkit::golden::{self, Case, Outcome};
-use recast_translate::translate;
+use ferricast_frontend::lower;
+use ferricast_schema::Ast;
+use ferricast_testkit::golden::{self, Case, Outcome};
+use ferricast_translate::translate;
 
 /// Generate the Rust source a golden case expects.
 pub fn generate(case: &Case) -> Result<String, String> {
@@ -16,7 +16,7 @@ pub fn generate(case: &Case) -> Result<String, String> {
     let text = std::fs::read_to_string(&ast_path)
         .map_err(|error| format!("cannot read {}: {error}", ast_path.display()))?;
     let ast = Ast::from_json(&text)
-        .map_err(|error| format!("{} is not recast-ast/1: {error}", ast_path.display()))?;
+        .map_err(|error| format!("{} is not ferricast-ast/1: {error}", ast_path.display()))?;
     let program =
         lower(&ast).map_err(|error| format!("cannot lower {}: {error}", ast_path.display()))?;
     program.validate().map_err(|errors| {
@@ -47,14 +47,14 @@ pub fn report(root: &Path, outcomes: &[Outcome]) -> bool {
     let mut failures = 0;
     for outcome in outcomes {
         match &outcome.status {
-            recast_testkit::golden::Status::Pass => println!("ok   {}", outcome.case),
-            recast_testkit::golden::Status::Created => println!("new  {}", outcome.case),
-            recast_testkit::golden::Status::Updated => println!("upd  {}", outcome.case),
-            recast_testkit::golden::Status::Missing => {
+            ferricast_testkit::golden::Status::Pass => println!("ok   {}", outcome.case),
+            ferricast_testkit::golden::Status::Created => println!("new  {}", outcome.case),
+            ferricast_testkit::golden::Status::Updated => println!("upd  {}", outcome.case),
+            ferricast_testkit::golden::Status::Missing => {
                 failures += 1;
                 println!("fail {} (expected.rs is missing)", outcome.case);
             }
-            recast_testkit::golden::Status::Mismatch { expected, actual } => {
+            ferricast_testkit::golden::Status::Mismatch { expected, actual } => {
                 failures += 1;
                 println!(
                     "fail {} ({})",

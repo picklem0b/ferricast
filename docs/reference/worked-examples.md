@@ -1,6 +1,6 @@
 # 14. Worked Examples
 
-Concrete C/C++ inputs and the Rust output recast is specified to produce, with the facts and rules involved. These double as acceptance fixtures: a builder SHOULD turn each into a golden test (document 10 section 1.1). Output is shown at the _faithful_ stage unless marked _idiomatic_.
+Concrete C/C++ inputs and the Rust output ferricast is specified to produce, with the facts and rules involved. These double as acceptance fixtures: a builder SHOULD turn each into a golden test (document 10 section 1.1). Output is shown at the _faithful_ stage unless marked _idiomatic_.
 
 Notation: facts use the labels from document 05; `[T0]` etc. are tiers.
 
@@ -23,7 +23,7 @@ unsigned int checksum(unsigned int a, unsigned int b) {
 
 ```rust
 #![forbid(unsafe_code)]
-/// recast: translated from util.c:1 [rules: TR-003, TR-401] [tier: T0]
+/// ferricast: translated from util.c:1 [rules: TR-003, TR-401] [tier: T0]
 pub fn checksum(a: u32, b: u32) -> u32 {
     a.wrapping_mul(31u32).wrapping_add(b)
 }
@@ -52,7 +52,7 @@ int sum(const int *a, size_t n) {
 
 ```rust
 #![forbid(unsafe_code)]
-/// recast: translated from util.c:41 [rules: TR-201, TR-310] [tier: T0]
+/// ferricast: translated from util.c:41 [rules: TR-201, TR-310] [tier: T0]
 pub fn sum(a: &[i32]) -> i32 {
     let mut s: i32 = 0;
     let mut i: usize = 0;
@@ -112,12 +112,12 @@ pub struct Node {
     pub next: Option<Box<Node>>,
 }
 
-/// recast: translated from list.c:5 [rules: TR-101, TR-201, TR-701] [tier: T0]
+/// ferricast: translated from list.c:5 [rules: TR-101, TR-201, TR-701] [tier: T0]
 pub fn push(head: Option<Box<Node>>, v: i32) -> Box<Node> {
     Box::new(Node { val: v, next: head })
 }
 
-/// recast: translated from list.c:11 [rules: TR-202] [tier: T0]
+/// ferricast: translated from list.c:11 [rules: TR-202] [tier: T0]
 pub fn free_list(h: Option<Box<Node>>) {
     // Iterative drop (document 06 section 6.7) — avoids stack overflow on long lists.
     let mut cur = h;
@@ -161,7 +161,7 @@ const char *find_name(const struct person *p) {
 #![forbid(unsafe_code)]
 use core::ffi::CStr;
 
-/// recast: translated from person.c:3 [rules: TR-204, TR-210] [tier: T0]
+/// ferricast: translated from person.c:3 [rules: TR-204, TR-210] [tier: T0]
 pub fn find_name(p: Option<&Person>) -> Option<&CStr> {
     let p = p?;
     CStr::from_bytes_until_nul(&p.name).ok()   // None if the buffer lacks a NUL (original: UB read)
@@ -193,7 +193,7 @@ void swap_add(int *a, int *b) {   // may be called as swap_add(&x, &x)
 #![forbid(unsafe_code)]
 use core::cell::Cell;
 
-/// recast: translated from swap.c:1 [rules: TR-230] [tier: T2 (Cell)]
+/// ferricast: translated from swap.c:1 [rules: TR-230] [tier: T2 (Cell)]
 pub fn swap_add(a: &Cell<i32>, b: &Cell<i32>) {
     a.set(a.get().wrapping_add(b.get()));  // int_overflow = "wrap" case shown; default uses checked add
     b.set(a.get().wrapping_sub(b.get()));
@@ -235,7 +235,7 @@ pub struct Buffer {
 }
 
 impl Buffer {
-    /// recast: translated from buffer.h:4 [rules: TR-110, TR-701] [tier: T0]
+    /// ferricast: translated from buffer.h:4 [rules: TR-110, TR-701] [tier: T0]
     pub fn new(n: usize) -> Self { Buffer { data_: vec![0u8; n] } }
     pub fn size(&self) -> usize { self.data_.len() }
 }
@@ -398,7 +398,7 @@ out:
 pub fn process(path: &CStr) -> i32 {
     let mut rc: i32 = -1;
     'out: {
-        let Some(mut f) = recast_rt::stdio::File::open(path, c"r") else { break 'out };
+        let Some(mut f) = ferricast_rt::stdio::File::open(path, c"r") else { break 'out };
         // `f` is closed on every exit by Drop (matches fclose at close_file)
         let mut buf = vec![0u8; 4096];          // malloc(4096): assume_malloc_succeeds shown
         rc = read_all(&mut f, &mut buf);
@@ -430,18 +430,18 @@ int decode(const uint8_t *buf, size_t n) {
 **C wrapper (generated)**
 
 ```c
-int32_t recast_wrap_decode(const uint8_t *buf, size_t n) { return decode(buf, n); }
+int32_t ferricast_wrap_decode(const uint8_t *buf, size_t n) { return decode(buf, n); }
 ```
 
 **Rust stub (generated, `ffi` module)**
 
 ```rust
-extern "C" { fn recast_wrap_decode(buf: *const u8, n: usize) -> i32; }
+extern "C" { fn ferricast_wrap_decode(buf: *const u8, n: usize) -> i32; }
 
-/// recast: FLAGGED (UNSUPPORTED:setjmp) — implemented by original C via FFI [tier: T4]
+/// ferricast: FLAGGED (UNSUPPORTED:setjmp) — implemented by original C via FFI [tier: T4]
 pub fn decode(buf: &[u8]) -> i32 {
     // SAFETY: buf is valid for buf.len() bytes for the call; the C function does not retain it.
-    unsafe { recast_wrap_decode(buf.as_ptr(), buf.len()) }
+    unsafe { ferricast_wrap_decode(buf.as_ptr(), buf.len()) }
 }
 ```
 
@@ -480,7 +480,7 @@ let _ = write!(std::io::stdout().lock(),
     "{:<8}|{:5.2}|{:04x}\n", name.display_lossy(), ratio, flags);
 ```
 
-`name` is a `&CStr`; the mapping helper emits bytes without UTF-8 validation (`recast_rt::stdio` writes raw bytes for `%s`). For `%g` or `%a`, which Rust's formatter does not reproduce, `recast_rt::stdio::cformat` is used instead.
+`name` is a `&CStr`; the mapping helper emits bytes without UTF-8 validation (`ferricast_rt::stdio` writes raw bytes for `%s`). For `%g` or `%a`, which Rust's formatter does not reproduce, `ferricast_rt::stdio::cformat` is used instead.
 
 ---
 
@@ -494,4 +494,4 @@ let _ = write!(std::io::stdout().lock(),
 | `swap_add`          | swap.c:1  | T2   | `Cell<i32>`          | E2            | aliasing at 2 call sites                               |
 | `decode`            | codec.c:9 | T4   | FFI stub             | E2 (boundary) | `UNSUPPORTED:setjmp`                                   |
 
-Unsafe: generated code 0 blocks; `recast-rt` 7; FFI boundary 1. Verdict `ACCEPT_WITH_NOTES` under `standard`.
+Unsafe: generated code 0 blocks; `ferricast-rt` 7; FFI boundary 1. Verdict `ACCEPT_WITH_NOTES` under `standard`.

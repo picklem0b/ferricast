@@ -1,5 +1,5 @@
 {
-  "schema": "recast-case/1",
+  "schema": "ferricast-case/1",
   "calls": [
     {
       "function": "spread",

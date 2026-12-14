@@ -1,0 +1,24 @@
+[package]
+name = "ferricast-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The ferricast command line: export, analyze, translate, verify and gate."
+
+[[bin]]
+name = "ferricast"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+ferricast-schema = { path = "../ferricast-schema", version = "=1.4.0" }
+ferricast-ir = { path = "../ferricast-ir", version = "=1.4.0" }
+ferricast-frontend = { path = "../ferricast-frontend", version = "=1.4.0" }
+ferricast-analysis = { path = "../ferricast-analysis", version = "=1.4.0" }
+ferricast-translate = { path = "../ferricast-translate", version = "=1.4.0" }
+ferricast-verify = { path = "../ferricast-verify", version = "=1.4.0" }
+ferricast-report = { path = "../ferricast-report", version = "=1.4.0" }
+ferricast-orchestrator = { path = "../ferricast-orchestrator", version = "=1.4.0" }

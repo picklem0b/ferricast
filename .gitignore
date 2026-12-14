@@ -1,5 +1,5 @@
 /target/
-/recast-out/
+/ferricast-out/
 /build/
 /cmake-build-*/
 *.log

@@ -1,0 +1,15 @@
+[package]
+name = "ferricast-translate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Emits Rust source from ferricast's typed intermediate representation."
+
+[dependencies]
+ferricast-ir = { path = "../ferricast-ir", version = "=1.4.0" }
+
+[dev-dependencies]
+ferricast-schema = { path = "../ferricast-schema", version = "=1.4.0" }
+ferricast-frontend = { path = "../ferricast-frontend", version = "=1.4.0" }
