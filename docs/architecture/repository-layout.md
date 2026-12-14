@@ -300,3 +300,4 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.4.32`             | M4: a conditional directive inside a record is refused by name instead of losing the other branches' layout.                                         |
 | `v1.4.33`             | M4: `XMacro` completes the taxonomy, the platform table widens, float exponents parse, and duplicate conjuncts fold.                                 |
 | `v1.4.34`             | The project is `ferricast`: every crate name is free on crates.io, the CLI is `ferricast-cli`, and `ci/publish-check.py` checks the publish surface. |
+| `v1.4.35`             | The float-suffix parser uses the char-array pattern `clippy -D warnings` requires, so the workspace lints clean. |
