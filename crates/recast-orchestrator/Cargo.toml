@@ -4,9 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Drives export, analysis, translation and verification as one pipeline."
 
 [dependencies]
-recast-ir = { path = "../recast-ir" }
-recast-analysis = { path = "../recast-analysis" }
-recast-report = { path = "../recast-report" }
-recast-verify = { path = "../recast-verify" }
+recast-ir = { path = "../recast-ir", version = "=1.4.0" }
+recast-analysis = { path = "../recast-analysis", version = "=1.4.0" }
+recast-report = { path = "../recast-report", version = "=1.4.0" }
+recast-verify = { path = "../recast-verify", version = "=1.4.0" }

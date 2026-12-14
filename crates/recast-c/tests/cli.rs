@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 fn temp_dir(label: &str) -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("recast-cli-{}-{label}-{id}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("recast-c-{}-{label}-{id}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create test directory");
     dir
 }

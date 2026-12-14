@@ -21,7 +21,7 @@ if [[ ! -x "$exporter" ]]; then
   exit 4
 fi
 
-cargo build --quiet -p recast-cli
+cargo build --quiet -p recast-c
 recast="$root/target/debug/recast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

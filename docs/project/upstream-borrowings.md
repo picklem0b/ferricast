@@ -99,7 +99,7 @@ Sorted by value to rust-anything, all verified as missing:
 
 Checked in code or by running the tools' own documentation:
 
-- `recast` CLI commands, `recast-case/1` fields, `summary.coverage`, `GATE-005`, SARIF rendering, and the mutation harness, by reading `crates/recast-cli/src/main.rs`, `crates/recast-schema/src/lib.rs`, `crates/recast-report/src/lib.rs` and `crates/recast-verify/src/mutation.rs`.
+- `recast` CLI commands, `recast-case/1` fields, `summary.coverage`, `GATE-005`, SARIF rendering, and the mutation harness, by reading `crates/recast-c/src/main.rs`, `crates/recast-schema/src/lib.rs`, `crates/recast-report/src/lib.rs` and `crates/recast-verify/src/mutation.rs`.
 - rust-anything's command surface, the per-language matrix and the known-diffs/literal/coverage gates, by reading its `README.md`, `docs/STATUS.md`, `docs/how-it-works.md` and `src/gate.rs`.
 
 Not run: rust-anything's gate, its evals, or any real port through either tool. Its benchmark numbers (18x batch, 0.56x per call) are quoted from its documentation, not reproduced. No source file was changed for this page, so no recast test run was required.

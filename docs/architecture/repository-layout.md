@@ -36,7 +36,7 @@ recast/
     recast-interop/             # shims, layout checks and build integration
     recast-orchestrator/        # pipeline driver, report assembly and cache
       src/lib.rs
-    recast-cli/                 # command line
+    recast-c/                 # command line
       src/main.rs
       tests/cli.rs
     recast-testkit/             # snippet harness and golden runner
@@ -104,7 +104,7 @@ The top-level `tests/` is not a Cargo target because the workspace root is not a
 | `recast-report`       | `recast-report/1` types, validation, rendering and gate profiles      | `src/{lib,gate}.rs`                                            |
 | `recast-interop`      | Shim generation, layout assertions and build-system integration      | `src/lib.rs` (stub)                                            |
 | `recast-orchestrator` | Pipeline driver, report assembly, scheduler and content cache        | `src/lib.rs`                                                   |
-| `recast-cli`          | Command parsing, output and exit codes                               | `src/main.rs`                                                  |
+| `recast-c`            | Command parsing, output and exit codes                               | `src/main.rs`                                                  |
 | `recast-testkit`      | Snippet harness and golden runner                                    | `src/{lib,golden,harness}.rs`                                  |
 | `exporter`            | Clang AST export, macro records and target layout                    | `src/main.cpp`                                                 |
 | `xtask`               | Workspace automation and golden blessing                             | `src/{main,lib}.rs`                                            |
@@ -124,7 +124,7 @@ recast-report
 recast-orchestrator
 recast-interop
 recast-orchestrator
-recast-cli
+recast-c
 ```
 
 `recast-rt` is standalone and is depended on by generated code, not by the tool. `recast-testkit` is a development dependency only.

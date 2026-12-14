@@ -1,0 +1,24 @@
+[package]
+name = "recast-c"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The recast command line: export, analyze, translate, verify and gate."
+
+[[bin]]
+name = "recast"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+recast-schema = { path = "../recast-schema", version = "=1.4.0" }
+recast-ir = { path = "../recast-ir", version = "=1.4.0" }
+recast-frontend = { path = "../recast-frontend", version = "=1.4.0" }
+recast-analysis = { path = "../recast-analysis", version = "=1.4.0" }
+recast-translate = { path = "../recast-translate", version = "=1.4.0" }
+recast-verify = { path = "../recast-verify", version = "=1.4.0" }
+recast-report = { path = "../recast-report", version = "=1.4.0" }
+recast-orchestrator = { path = "../recast-orchestrator", version = "=1.4.0" }

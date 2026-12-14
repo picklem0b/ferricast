@@ -36,7 +36,7 @@ Status: **Specified**.
 - `recast-ir`: TIR types, validator (the ten invariants in document 04), dump format, ID scheme.
 - `recast-frontend`: AST to TIR for the L0 subset.
 - `recast-translate`: emit Rust for integer functions.
-- `recast-cli`: `init`, `export`, `analyze`, `translate`, `version`, `doctor`.
+- `recast-c`: `init`, `export`, `analyze`, `translate`, `version`, `doctor`.
 - `recast-testkit`: snippet harness, golden runner.
 - CI "fast" pipeline.
 

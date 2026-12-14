@@ -62,7 +62,7 @@ pub fn sum(a: &[i32]) -> i32 {
 ```sh
 cargo test --workspace
 cargo run -p xtask -- check-goldens
-cargo run -p recast-cli -- version
+cargo run -p recast-c -- version
 ```
 
 Build the exporter once (requirements and flags in [`exporter/README.md`](exporter/README.md)):
@@ -71,14 +71,16 @@ Build the exporter once (requirements and flags in [`exporter/README.md`](export
 cmake -S exporter -B exporter/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build exporter/build
 
-cargo run -p recast-cli -- init
-cargo run -p recast-cli -- export --compdb build/compile_commands.json \
+cargo run -p recast-c -- init
+cargo run -p recast-c -- export --compdb build/compile_commands.json \
   --exporter exporter/build/recast-exporter
-cargo run -p recast-cli -- analyze
-cargo run -p recast-cli -- translate
-cargo run -p recast-cli -- run --case corpus/l0/slices/case.json \
+cargo run -p recast-c -- analyze
+cargo run -p recast-c -- translate
+cargo run -p recast-c -- run --case corpus/l0/slices/case.json \
   --source corpus/l0/slices/source.c
 ```
+
+`recast-c` is the name the command-line crate publishes under (`recast-cli` is taken on crates.io), and it installs the `recast` binary: `cargo install recast-c`. The other eleven crates publish under their own names; [`docs/guides/publishing.md`](docs/guides/publishing.md) lists them, the exact version pins and the publish order.
 
 `recast run` translates, verifies and gates in one step. It writes a compiling crate to `recast-out/rust/`, `recast-out/report/report.json`, `report.md` and `report.sarif`, and `recast-out/verify/gate.json`. `recast explain <item>` reads one item's evidence back from the report, and `recast diff` compares two reports. `recast doctor` names every tool it checks and the fix for a missing one.
 

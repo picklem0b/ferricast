@@ -33,6 +33,7 @@ Supporting documents:
 | Document                                                                 | Purpose                                                     |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
 | [`architecture/repository-layout.md`](architecture/repository-layout.md) | Crate ownership, file naming, dependency direction, tags    |
+| [`guides/publishing.md`](guides/publishing.md)                           | crates.io names, version pins, publish order and checks     |
 | [`project/review-v1.md`](project/review-v1.md)                           | Critical review of the v1.0 specification                   |
 | [`project/upstream-borrowings.md`](project/upstream-borrowings.md)       | Practices borrowed from rust-anything, with gap and acceptance criteria |
 | [`audits/m0.md`](audits/m0.md)                                           | M0 audit: defects found, repairs and remaining limitations  |

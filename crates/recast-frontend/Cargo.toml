@@ -4,7 +4,9 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Lowers a recast-ast/1 export into recast's typed intermediate representation."
 
 [dependencies]
-recast-schema = { path = "../recast-schema" }
-recast-ir = { path = "../recast-ir" }
+recast-schema = { path = "../recast-schema", version = "=1.4.0" }
+recast-ir = { path = "../recast-ir", version = "=1.4.0" }

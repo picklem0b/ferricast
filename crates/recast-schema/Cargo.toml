@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "The recast-ast/1 export format the Clang exporter writes and recast reads."
 
 [dependencies]
 serde.workspace = true

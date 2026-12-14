@@ -216,7 +216,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "recast-cli"
+name = "recast-c"
 version = "1.4.0"
 dependencies = [
  "clap",

@@ -6,7 +6,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-cargo build --quiet -p recast-cli
+cargo build --quiet -p recast-c
 recast="$root/target/debug/recast"
 
 work=$(mktemp -d)

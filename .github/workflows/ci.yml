@@ -49,6 +49,9 @@ jobs:
       - name: Documentation links
         run: python3 ci/check-docs.py
 
+      - name: crates.io packaging
+        run: bash ci/publish-check.sh
+
       - name: Fast pipeline and determinism
         run: bash ci/fast.sh
 

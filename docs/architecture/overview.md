@@ -102,7 +102,7 @@ recast/
     recast-report/                recast-report/1 schema, gate profiles, report rendering
     recast-interop/               shim generator, header generation, build-system integration
     recast-orchestrator/          pipeline driver, report assembly, scheduler, cache
-    recast-cli/                   command-line interface
+    recast-c/                     command-line interface
     recast-testkit/               shared test helpers, golden-file utilities
   corpus/                       real projects used for testing (git submodules or pinned archives)
   benchmarks/                   performance and accuracy tracking
@@ -118,10 +118,10 @@ Folder names from earlier design sketches map to crates as follows: `frontend/cl
 recast-schema <- recast-frontend <- recast-analysis <- recast-translate
 recast-ir     <- (recast-frontend, recast-analysis, recast-translate, recast-verify, recast-interop)
 recast-rt     (standalone; depended on by generated code only, not by the tool)
-recast-report <- (recast-orchestrator, recast-cli)
+recast-report <- (recast-orchestrator, recast-c)
 recast-interop <- recast-translate, recast-verify
 recast-orchestrator <- recast-ir, recast-analysis, recast-translate, recast-verify, recast-report
-recast-cli <- recast-orchestrator, recast-report
+recast-c <- recast-orchestrator, recast-report
 ```
 
 `recast-ir` MUST NOT depend on any stage crate. Stage crates MUST NOT depend on each other except as shown.

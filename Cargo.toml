@@ -11,7 +11,7 @@ members = [
     "crates/recast-report",
     "crates/recast-interop",
     "crates/recast-orchestrator",
-    "crates/recast-cli",
+    "crates/recast-c",
     "crates/recast-testkit",
     "xtask",
 ]
@@ -21,6 +21,7 @@ version = "1.4.0"
 edition = "2021"
 rust-version = "1.85"
 license = "Apache-2.0"
+repository = "https://github.com/picklem0b/recast"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
