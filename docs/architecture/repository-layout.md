@@ -192,110 +192,111 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 
 ## Version history
 
-| Tag                   | State                                                                                                                             |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `spec-v1.0.x`         | Specification set.                                                                                                                |
-| `v1.0.0`              | Approved structure and package ownership.                                                                                         |
-| `v1.0.1` to `v1.0.9`  | M0 build points: exporter, frontend, TIR, translation, CLI and CI.                                                                |
-| `v1.0.10`             | M0 exit criteria.                                                                                                                 |
-| `v1.0.11`             | M0 audit repairs.                                                                                                                 |
-| `v1.1.0` to `v1.1.5`  | M1 build points: schema, IR, exporter, frontend, analysis, translation.                                                           |
-| `v1.1.6` to `v1.1.10` | M1 build points: verification, CLI, corpus, CI and documents.                                                                     |
-| `v1.1.11`             | M1 exit criteria.                                                                                                                 |
-| `v1.1.12`             | M1 references point at the page tags.                                                                                             |
-| `v1.1.13`             | M1 audit repairs.                                                                                                                 |
-| `v1.1.14`             | M1 repair note: the signed-`char` check.                                                                                          |
-| `v1.1.15`             | M1 repair: literal typing.                                                                                                        |
-| `v1.1.16`             | M1 repair: a constant cast folds.                                                                                                 |
-| `v1.1.17`             | M1 repair: a void cast discards.                                                                                                  |
-| `v1.1.18`             | M1 repair: a cast before a comparison.                                                                                            |
-| `v1.1.19`             | M1 repair: unsigned constants.                                                                                                    |
-| `v1.1.20`             | M1 repair: every statement of a switch arm.                                                                                       |
-| `v1.1.21`             | M1 repair: `continue` leaves the switch.                                                                                          |
-| `v1.1.22`             | M1 repair: typedef record names.                                                                                                  |
-| `v1.1.23`             | M1 repair: array arguments in the V2 driver.                                                                                      |
-| `v1.1.24`             | M1 repair: index bases.                                                                                                           |
-| `v1.1.25`             | M1 repair: compound shifts.                                                                                                       |
-| `v1.1.26`             | M1 repair: typedef initializers.                                                                                                  |
-| `v1.1.27`             | M1 repair: typedef spellings in the V2 driver.                                                                                    |
-| `v1.1.28`             | M1 repair: style of the repair set.                                                                                               |
-| `v1.1.29`             | M1 audit: the third pass recorded.                                                                                                |
-| `v1.2.0`              | M2 opens: the workspace version is 1.2.0.                                                                                         |
-| `v1.2.1`              | M2: a pointer to one object is a reference.                                                                                       |
-| `v1.2.2`              | M2: the V2 driver owns and observes a pointer argument.                                                                           |
-| `v1.2.3`              | M2: the pointer corpus and `ci/m2-corpus.sh`.                                                                                     |
-| `v1.2.4`              | M2: `ci/m2-refusals.sh` checks the refusal list.                                                                                  |
-| `v1.2.5`              | M2: the audit records the pointer step.                                                                                           |
-| `v1.1.30`             | M1 audit: the tag lists include `v1.1.29`.                                                                                        |
-| `v1.2.6`              | M2 repair: reborrow at a call, refuse a parameter reassignment.                                                                   |
-| `v1.2.7`              | M2 repair: a slice call drops the length argument.                                                                                |
-| `v1.2.8`              | M2 repair: an array argument decays at the call.                                                                                  |
-| `v1.2.9`              | M2 repair: a slice parameter read as one object is refused.                                                                       |
-| `v1.2.10`             | M2 repair: slice length, keyword names and aliased mutable calls.                                                                 |
-| `v1.2.11`             | M2 audit: the tag lists include `v1.2.10`.                                                                                        |
-| `v1.2.12`             | M2 repair: a slice call carries its length.                                                                                       |
-| `v1.2.13`             | M2 repair: a mutable slice argument is a place the driver owns.                                                                   |
-| `v1.2.14`             | M2 audit: the tag lists include `v1.2.13`.                                                                                        |
-| `v1.2.15`             | M2 repair: a later slice is narrowed to the call's count.                                                                         |
-| `v1.2.16`             | M2 audit: the tag lists include `v1.2.15`.                                                                                        |
-| `v1.2.17`             | M2 repair: an unpaired length is refused with the shape found.                                                                    |
-| `v1.2.18`             | M2 audit: the tag lists include `v1.2.17`.                                                                                        |
-| `v1.2.19`             | M2 repair: a second mutable borrow and a pointer to a pointer.                                                                    |
-| `v1.2.20`             | M2 audit: the tag lists include `v1.2.19`.                                                                                        |
-| `v1.2.21`             | M2 repair: an empty mutable string is a null pointer with count zero.                                                             |
-| `v1.2.22`             | M2 audit: the tag lists include `v1.2.21`.                                                                                        |
-| `v1.2.23`             | M2 repair: a union is refused by name.                                                                                            |
-| `v1.2.24`             | M2 audit: the tag lists include `v1.2.23`.                                                                                        |
-| `v1.2.25`             | M2: a record behind a pointer, and a driver that observes its fields.                                                             |
-| `v1.2.26`             | M2 audit: the tag lists include `v1.2.25`.                                                                                        |
-| `v1.3.0`              | M3 opens: the workspace version is 1.3.0 and the opening audit records the gap.                                                   |
-| `v1.3.1`              | The README banner and stack badges.                                                                                               |
-| `v1.3.2`              | No AI attribution in commit messages.                                                                                             |
-| `v1.3.3`              | M3: `ferricast-report/1`, report artifacts and the safety gate.                                                                   |
-| `v1.3.4`              | M3 audit: the page and tag lists record `v1.3.3`.                                                                                 |
-| `v1.3.5`              | M3 repair: the report's `unsafe_inventory` key matches document 07.                                                               |
-| `v1.3.6`              | M3: V1 hygiene, V3 fuzzing, V4 safety checks, SARIF and the `run`, `explain` and `diff` commands.                                 |
-| `v1.3.7`              | M3 repair: C++ input is refused by name.                                                                                          |
-| `v1.3.8`              | M3: CI runs the M2 corpus, M2 refusals and C++ refusals; `corpus/m2/scan`.                                                        |
-| `v1.3.9`              | M3 repair: the C++ refusal check names the language with `-x c++`.                                                                |
-| `v1.3.10`             | M3 audit: the page and tag lists record `v1.3.7` to `v1.3.9`.                                                                     |
-| `v1.3.11`             | M3 repair: a floating compound assignment and a shadowed local are refused by name; `corpus/m2/scopes`.                           |
-| `v1.3.12`             | M3 repair: `UB-005` no longer reports the base of a store as a read.                                                              |
-| `v1.3.13`             | M3: operator mutation across the V2 calls, V2 sweeps and V3 fuzz inputs, per-rung counts, and the 98% threshold on the M2 corpus. |
-| `v1.3.14`             | M3 repair: `ferricast run` exports from a compile database, and `ci/m3-exit.sh` checks the exit criteria end to end.              |
-| `v1.3.15`             | M3: V4 gets a Miri test target with one test per V2 call, run when the host provides `cargo miri`.                                |
-| `v1.3.16`             | CI: a nightly `miri` job runs the V4 Miri check; the other jobs keep the pinned stable toolchain.                                 |
-| `v1.3.17`             | M2 heap: `corpus/m2/heap`, one-object `malloc` as `Box`, `free` as drop, and the heap refusals in `ci/m2-refusals.sh`.            |
-| `v1.4.1`              | M4: the exporter reports macros and the defined names.                                                                            |
-| `v1.4.2`              | M4: the exporter reports conditional regions.                                                                                     |
-| `v1.4.3`              | M4: the schema carries macros, regions and defines; the CLI keeps them.                                                           |
-| `v1.4.4`              | M4: the schema validates macros, regions and defines.                                                                             |
-| `v1.4.5`              | M4: `ConfigCondition` models a condition as a formula over atoms.                                                                 |
-| `v1.4.6`              | M4: the platform table and compiler list live beside the classification.                                                          |
-| `v1.4.7`              | M4: every item carries the condition that selected it.                                                                            |
-| `v1.4.8`              | M4: `Program` records the defines and aggregates the conditions.                                                                  |
-| `v1.4.9`              | M4: the dump prints the cfg line of a conditional item.                                                                           |
-| `v1.4.10`             | M4: `preprocess` classifies macros with the document 05 taxonomy.                                                                 |
-| `v1.4.11`             | M4: the constant parser keeps the value and C type of a macro.                                                                    |
-| `v1.4.12`             | M4: the condition parser builds a formula of classified atoms.                                                                    |
-| `v1.4.13`             | M4: items are selected by their innermost conditional region.                                                                     |
-| `v1.4.14`             | M4: object-like literal macros become `const` items.                                                                              |
-| `v1.4.15`             | M4: the frontend records the enabled feature atoms.                                                                               |
-| `v1.4.16`             | M4: a condition maps to a `cfg` predicate or is refused by name.                                                                  |
-| `v1.4.17`             | M4: `#[cfg]` attributes are rendered on every conditional item.                                                                   |
-| `v1.4.18`             | M4: the manifest declares `[features]` with the exported defaults.                                                                |
-| `v1.4.19`             | M4: V4 compiles the crate with `--cfg feature`.                                                                                   |
-| `v1.4.20`             | M4: the C build and sanitizers use the exported `-D` defines.                                                                     |
-| `v1.4.21`             | M4: `corpus/m4/config` pins the three configuration shapes.                                                                       |
-| `v1.4.22`             | M4: `ci/m4-exit.sh` checks the configuration end to end.                                                                          |
-| `v1.4.23`             | M4: CI runs `ci/m4-exit.sh`.                                                                                                      |
-| `v1.4.24`             | M4: the unused configuration helpers are removed.                                                                                 |
-| `v1.4.25`             | M4: the audit, README and layout pages record the series.                                                                         |
-| `v1.4.26`             | M4: a conditional directive inside a function body is refused by name instead of losing the branch.                               |
-| `v1.4.27`             | M4: `#if VERSION` on a literal macro is a value atom, refused instead of emitted as a feature.                                    |
-| `v1.4.28`             | M4: a macro redefined after `#undef` exports the definition in force, not a duplicate.                                            |
-| `v1.4.29`             | M4: feature atoms become lower-case Cargo features (`use_fast`), per document 06.                                                 |
-| `v1.4.30`             | M4: the audit states the taxonomy's `XMacro` gap and the checks the script actually runs.                                         |
-| `v1.4.31`             | M4: the conjunction test and the corpus expectation use the lower-case feature.                                                   |
-| `v1.4.32`             | M4: a conditional directive inside a record is refused by name instead of losing the other branches' layout.                      |
-| `v1.4.33`             | M4: `XMacro` completes the taxonomy, the platform table widens, float exponents parse, and duplicate conjuncts fold.              |
+| Tag                   | State                                                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec-v1.0.x`         | Specification set.                                                                                                                                   |
+| `v1.0.0`              | Approved structure and package ownership.                                                                                                            |
+| `v1.0.1` to `v1.0.9`  | M0 build points: exporter, frontend, TIR, translation, CLI and CI.                                                                                   |
+| `v1.0.10`             | M0 exit criteria.                                                                                                                                    |
+| `v1.0.11`             | M0 audit repairs.                                                                                                                                    |
+| `v1.1.0` to `v1.1.5`  | M1 build points: schema, IR, exporter, frontend, analysis, translation.                                                                              |
+| `v1.1.6` to `v1.1.10` | M1 build points: verification, CLI, corpus, CI and documents.                                                                                        |
+| `v1.1.11`             | M1 exit criteria.                                                                                                                                    |
+| `v1.1.12`             | M1 references point at the page tags.                                                                                                                |
+| `v1.1.13`             | M1 audit repairs.                                                                                                                                    |
+| `v1.1.14`             | M1 repair note: the signed-`char` check.                                                                                                             |
+| `v1.1.15`             | M1 repair: literal typing.                                                                                                                           |
+| `v1.1.16`             | M1 repair: a constant cast folds.                                                                                                                    |
+| `v1.1.17`             | M1 repair: a void cast discards.                                                                                                                     |
+| `v1.1.18`             | M1 repair: a cast before a comparison.                                                                                                               |
+| `v1.1.19`             | M1 repair: unsigned constants.                                                                                                                       |
+| `v1.1.20`             | M1 repair: every statement of a switch arm.                                                                                                          |
+| `v1.1.21`             | M1 repair: `continue` leaves the switch.                                                                                                             |
+| `v1.1.22`             | M1 repair: typedef record names.                                                                                                                     |
+| `v1.1.23`             | M1 repair: array arguments in the V2 driver.                                                                                                         |
+| `v1.1.24`             | M1 repair: index bases.                                                                                                                              |
+| `v1.1.25`             | M1 repair: compound shifts.                                                                                                                          |
+| `v1.1.26`             | M1 repair: typedef initializers.                                                                                                                     |
+| `v1.1.27`             | M1 repair: typedef spellings in the V2 driver.                                                                                                       |
+| `v1.1.28`             | M1 repair: style of the repair set.                                                                                                                  |
+| `v1.1.29`             | M1 audit: the third pass recorded.                                                                                                                   |
+| `v1.2.0`              | M2 opens: the workspace version is 1.2.0.                                                                                                            |
+| `v1.2.1`              | M2: a pointer to one object is a reference.                                                                                                          |
+| `v1.2.2`              | M2: the V2 driver owns and observes a pointer argument.                                                                                              |
+| `v1.2.3`              | M2: the pointer corpus and `ci/m2-corpus.sh`.                                                                                                        |
+| `v1.2.4`              | M2: `ci/m2-refusals.sh` checks the refusal list.                                                                                                     |
+| `v1.2.5`              | M2: the audit records the pointer step.                                                                                                              |
+| `v1.1.30`             | M1 audit: the tag lists include `v1.1.29`.                                                                                                           |
+| `v1.2.6`              | M2 repair: reborrow at a call, refuse a parameter reassignment.                                                                                      |
+| `v1.2.7`              | M2 repair: a slice call drops the length argument.                                                                                                   |
+| `v1.2.8`              | M2 repair: an array argument decays at the call.                                                                                                     |
+| `v1.2.9`              | M2 repair: a slice parameter read as one object is refused.                                                                                          |
+| `v1.2.10`             | M2 repair: slice length, keyword names and aliased mutable calls.                                                                                    |
+| `v1.2.11`             | M2 audit: the tag lists include `v1.2.10`.                                                                                                           |
+| `v1.2.12`             | M2 repair: a slice call carries its length.                                                                                                          |
+| `v1.2.13`             | M2 repair: a mutable slice argument is a place the driver owns.                                                                                      |
+| `v1.2.14`             | M2 audit: the tag lists include `v1.2.13`.                                                                                                           |
+| `v1.2.15`             | M2 repair: a later slice is narrowed to the call's count.                                                                                            |
+| `v1.2.16`             | M2 audit: the tag lists include `v1.2.15`.                                                                                                           |
+| `v1.2.17`             | M2 repair: an unpaired length is refused with the shape found.                                                                                       |
+| `v1.2.18`             | M2 audit: the tag lists include `v1.2.17`.                                                                                                           |
+| `v1.2.19`             | M2 repair: a second mutable borrow and a pointer to a pointer.                                                                                       |
+| `v1.2.20`             | M2 audit: the tag lists include `v1.2.19`.                                                                                                           |
+| `v1.2.21`             | M2 repair: an empty mutable string is a null pointer with count zero.                                                                                |
+| `v1.2.22`             | M2 audit: the tag lists include `v1.2.21`.                                                                                                           |
+| `v1.2.23`             | M2 repair: a union is refused by name.                                                                                                               |
+| `v1.2.24`             | M2 audit: the tag lists include `v1.2.23`.                                                                                                           |
+| `v1.2.25`             | M2: a record behind a pointer, and a driver that observes its fields.                                                                                |
+| `v1.2.26`             | M2 audit: the tag lists include `v1.2.25`.                                                                                                           |
+| `v1.3.0`              | M3 opens: the workspace version is 1.3.0 and the opening audit records the gap.                                                                      |
+| `v1.3.1`              | The README banner and stack badges.                                                                                                                  |
+| `v1.3.2`              | No AI attribution in commit messages.                                                                                                                |
+| `v1.3.3`              | M3: `ferricast-report/1`, report artifacts and the safety gate.                                                                                      |
+| `v1.3.4`              | M3 audit: the page and tag lists record `v1.3.3`.                                                                                                    |
+| `v1.3.5`              | M3 repair: the report's `unsafe_inventory` key matches document 07.                                                                                  |
+| `v1.3.6`              | M3: V1 hygiene, V3 fuzzing, V4 safety checks, SARIF and the `run`, `explain` and `diff` commands.                                                    |
+| `v1.3.7`              | M3 repair: C++ input is refused by name.                                                                                                             |
+| `v1.3.8`              | M3: CI runs the M2 corpus, M2 refusals and C++ refusals; `corpus/m2/scan`.                                                                           |
+| `v1.3.9`              | M3 repair: the C++ refusal check names the language with `-x c++`.                                                                                   |
+| `v1.3.10`             | M3 audit: the page and tag lists record `v1.3.7` to `v1.3.9`.                                                                                        |
+| `v1.3.11`             | M3 repair: a floating compound assignment and a shadowed local are refused by name; `corpus/m2/scopes`.                                              |
+| `v1.3.12`             | M3 repair: `UB-005` no longer reports the base of a store as a read.                                                                                 |
+| `v1.3.13`             | M3: operator mutation across the V2 calls, V2 sweeps and V3 fuzz inputs, per-rung counts, and the 98% threshold on the M2 corpus.                    |
+| `v1.3.14`             | M3 repair: `ferricast run` exports from a compile database, and `ci/m3-exit.sh` checks the exit criteria end to end.                                 |
+| `v1.3.15`             | M3: V4 gets a Miri test target with one test per V2 call, run when the host provides `cargo miri`.                                                   |
+| `v1.3.16`             | CI: a nightly `miri` job runs the V4 Miri check; the other jobs keep the pinned stable toolchain.                                                    |
+| `v1.3.17`             | M2 heap: `corpus/m2/heap`, one-object `malloc` as `Box`, `free` as drop, and the heap refusals in `ci/m2-refusals.sh`.                               |
+| `v1.4.1`              | M4: the exporter reports macros and the defined names.                                                                                               |
+| `v1.4.2`              | M4: the exporter reports conditional regions.                                                                                                        |
+| `v1.4.3`              | M4: the schema carries macros, regions and defines; the CLI keeps them.                                                                              |
+| `v1.4.4`              | M4: the schema validates macros, regions and defines.                                                                                                |
+| `v1.4.5`              | M4: `ConfigCondition` models a condition as a formula over atoms.                                                                                    |
+| `v1.4.6`              | M4: the platform table and compiler list live beside the classification.                                                                             |
+| `v1.4.7`              | M4: every item carries the condition that selected it.                                                                                               |
+| `v1.4.8`              | M4: `Program` records the defines and aggregates the conditions.                                                                                     |
+| `v1.4.9`              | M4: the dump prints the cfg line of a conditional item.                                                                                              |
+| `v1.4.10`             | M4: `preprocess` classifies macros with the document 05 taxonomy.                                                                                    |
+| `v1.4.11`             | M4: the constant parser keeps the value and C type of a macro.                                                                                       |
+| `v1.4.12`             | M4: the condition parser builds a formula of classified atoms.                                                                                       |
+| `v1.4.13`             | M4: items are selected by their innermost conditional region.                                                                                        |
+| `v1.4.14`             | M4: object-like literal macros become `const` items.                                                                                                 |
+| `v1.4.15`             | M4: the frontend records the enabled feature atoms.                                                                                                  |
+| `v1.4.16`             | M4: a condition maps to a `cfg` predicate or is refused by name.                                                                                     |
+| `v1.4.17`             | M4: `#[cfg]` attributes are rendered on every conditional item.                                                                                      |
+| `v1.4.18`             | M4: the manifest declares `[features]` with the exported defaults.                                                                                   |
+| `v1.4.19`             | M4: V4 compiles the crate with `--cfg feature`.                                                                                                      |
+| `v1.4.20`             | M4: the C build and sanitizers use the exported `-D` defines.                                                                                        |
+| `v1.4.21`             | M4: `corpus/m4/config` pins the three configuration shapes.                                                                                          |
+| `v1.4.22`             | M4: `ci/m4-exit.sh` checks the configuration end to end.                                                                                             |
+| `v1.4.23`             | M4: CI runs `ci/m4-exit.sh`.                                                                                                                         |
+| `v1.4.24`             | M4: the unused configuration helpers are removed.                                                                                                    |
+| `v1.4.25`             | M4: the audit, README and layout pages record the series.                                                                                            |
+| `v1.4.26`             | M4: a conditional directive inside a function body is refused by name instead of losing the branch.                                                  |
+| `v1.4.27`             | M4: `#if VERSION` on a literal macro is a value atom, refused instead of emitted as a feature.                                                       |
+| `v1.4.28`             | M4: a macro redefined after `#undef` exports the definition in force, not a duplicate.                                                               |
+| `v1.4.29`             | M4: feature atoms become lower-case Cargo features (`use_fast`), per document 06.                                                                    |
+| `v1.4.30`             | M4: the audit states the taxonomy's `XMacro` gap and the checks the script actually runs.                                                            |
+| `v1.4.31`             | M4: the conjunction test and the corpus expectation use the lower-case feature.                                                                      |
+| `v1.4.32`             | M4: a conditional directive inside a record is refused by name instead of losing the other branches' layout.                                         |
+| `v1.4.33`             | M4: `XMacro` completes the taxonomy, the platform table widens, float exponents parse, and duplicate conjuncts fold.                                 |
+| `v1.4.34`             | The project is `ferricast`: every crate name is free on crates.io, the CLI is `ferricast-cli`, and `ci/publish-check.py` checks the publish surface. |
