@@ -1,6 +1,6 @@
 # 09. CLI and Configuration
 
-This document defines the user-facing surface of recast: commands, configuration file, contracts file, exit codes and output layout. A builder MUST treat names and defaults here as the public interface.
+This document defines the user-facing surface of ferricast: commands, configuration file, contracts file, exit codes and output layout. A builder MUST treat names and defaults here as the public interface.
 
 Status: **Specified**.
 
@@ -9,36 +9,36 @@ Status: **Specified**.
 ## 1. Commands
 
 ```
-recast <command> [options]
+ferricast <command> [options]
 ```
 
-| Command                    | Purpose                                                                                                                                   |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `recast init`              | Create `recast.toml` and `recast-contracts.toml` templates in the project root; detect `compile_commands.json`, languages, and toolchains |
-| `recast scan`              | Read-only survey: files, include/call graph, module candidates, construct census, risky features, feasibility estimate. Never writes Rust |
-| `recast plan`              | From `scan`, produce an ordered migration plan (document 08 section 7.1)                                                                  |
-| `recast contracts suggest` | Propose draft contract entries from analysis, each with a confidence label                                                                |
-| `recast export`            | Run the exporter (Clang LibTooling) and write `recast-ast/1` files only                                                                   |
-| `recast analyze`           | Frontend plus analysis; writes TIR and fact tables, plus findings. No Rust output                                                         |
-| `recast translate`         | Full pipeline up to Rust generation (frontend, analysis, translation). No verification                                                    |
-| `recast verify`            | Run the verification ladder on an existing output and write the report                                                                    |
-| `recast run`               | `export` (when `--compdb` is given), `translate`, `verify` and safety gate. The normal command                                            |
-| `recast gate`              | Re-evaluate the safety gate on existing evidence with a different profile                                                                 |
-| `recast report`            | Re-render `report.md` / SARIF from `report.json`                                                                                          |
-| `recast explain <item>`    | Print the explanation record for an item (rules, facts, rejected alternatives)                                                            |
-| `recast export-build`      | Generate build-system integration (document 08 section 6.3)                                                                               |
-| `recast diff`              | Compare two runs (tier changes, new findings, evidence changes)                                                                           |
-| `recast clean`             | Remove `recast-out/` caches                                                                                                               |
-| `recast doctor`            | Check toolchains (clang, rustc, cargo, z3, sanitizer support, sandbox) and print fixes                                                    |
-| `recast version`           | Version, schema versions, rule-set hash                                                                                                   |
+| Command                       | Purpose                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ferricast init`              | Create `ferricast.toml` and `ferricast-contracts.toml` templates in the project root; detect `compile_commands.json`, languages, and toolchains |
+| `ferricast scan`              | Read-only survey: files, include/call graph, module candidates, construct census, risky features, feasibility estimate. Never writes Rust       |
+| `ferricast plan`              | From `scan`, produce an ordered migration plan (document 08 section 7.1)                                                                        |
+| `ferricast contracts suggest` | Propose draft contract entries from analysis, each with a confidence label                                                                      |
+| `ferricast export`            | Run the exporter (Clang LibTooling) and write `ferricast-ast/1` files only                                                                      |
+| `ferricast analyze`           | Frontend plus analysis; writes TIR and fact tables, plus findings. No Rust output                                                               |
+| `ferricast translate`         | Full pipeline up to Rust generation (frontend, analysis, translation). No verification                                                          |
+| `ferricast verify`            | Run the verification ladder on an existing output and write the report                                                                          |
+| `ferricast run`               | `export` (when `--compdb` is given), `translate`, `verify` and safety gate. The normal command                                                  |
+| `ferricast gate`              | Re-evaluate the safety gate on existing evidence with a different profile                                                                       |
+| `ferricast report`            | Re-render `report.md` / SARIF from `report.json`                                                                                                |
+| `ferricast explain <item>`    | Print the explanation record for an item (rules, facts, rejected alternatives)                                                                  |
+| `ferricast export-build`      | Generate build-system integration (document 08 section 6.3)                                                                                     |
+| `ferricast diff`              | Compare two runs (tier changes, new findings, evidence changes)                                                                                 |
+| `ferricast clean`             | Remove `ferricast-out/` caches                                                                                                                  |
+| `ferricast doctor`            | Check toolchains (clang, rustc, cargo, z3, sanitizer support, sandbox) and print fixes                                                          |
+| `ferricast version`           | Version, schema versions, rule-set hash                                                                                                         |
 
 ### 1.1 Global options
 
 ```
---config <path>          recast.toml location (default: ./recast.toml)
---contracts <path>       contracts file (default: ./recast-contracts.toml)
+--config <path>          ferricast.toml location (default: ./ferricast.toml)
+--contracts <path>       contracts file (default: ./ferricast-contracts.toml)
 --compdb <path>          compile_commands.json; `run` exports from it first
---out <dir>              output directory (default: ./recast-out)
+--out <dir>              output directory (default: ./ferricast-out)
 --profile <name>         gate profile override
 --module <name>          restrict to a module (repeatable)
 --jobs <n>               parallelism (default: logical CPUs); never affects output
@@ -51,16 +51,16 @@ recast <command> [options]
 
 ### 1.2 Key command options
 
-- `recast run --incremental`: reuse cached artifacts whose input hashes are unchanged.
-- `recast run --fail-on <verdict>`: exit non-zero at or below the given verdict (default `REJECT`).
-- `recast scan --generate-db`: observe a build to produce `compile_commands.json`.
-- `recast translate --faithful-only`: skip the idiom pass.
-- `recast verify --rungs V0,V1,V2`: limit rungs.
-- `recast verify --no-hygiene` / `--no-sanitizers`: skip V1 or V4 for a measurement run; the report lists the rung as skipped, never as passed.
-- `recast verify --fuzz-executions <n>`: V3 inputs to generate (default 1000, `0` disables V3).
-- `recast verify --no-mutation` / `--max-mutants <n>` / `--min-kill-rate <pct>`: control operator mutation and its threshold.
-- `recast report`: re-render `report.md` and `report.sarif` from `report.json`; the claim-language lint must pass before either file is written.
-- `recast explain <item> --format json`.
+- `ferricast run --incremental`: reuse cached artifacts whose input hashes are unchanged.
+- `ferricast run --fail-on <verdict>`: exit non-zero at or below the given verdict (default `REJECT`).
+- `ferricast scan --generate-db`: observe a build to produce `compile_commands.json`.
+- `ferricast translate --faithful-only`: skip the idiom pass.
+- `ferricast verify --rungs V0,V1,V2`: limit rungs.
+- `ferricast verify --no-hygiene` / `--no-sanitizers`: skip V1 or V4 for a measurement run; the report lists the rung as skipped, never as passed.
+- `ferricast verify --fuzz-executions <n>`: V3 inputs to generate (default 1000, `0` disables V3).
+- `ferricast verify --no-mutation` / `--max-mutants <n>` / `--min-kill-rate <pct>`: control operator mutation and its threshold.
+- `ferricast report`: re-render `report.md` and `report.sarif` from `report.json`; the claim-language lint must pass before either file is written.
+- `ferricast explain <item> --format json`.
 
 ### 1.3 Exit codes
 
@@ -70,14 +70,14 @@ recast <command> [options]
 | 1    | Gate verdict REJECT                                                      |
 | 2    | Usage or configuration error                                             |
 | 3    | Input error (missing or invalid compile database, source does not build) |
-| 4    | Toolchain missing or incompatible (`recast doctor` explains)             |
+| 4    | Toolchain missing or incompatible (`ferricast doctor` explains)          |
 | 5    | Run DEGRADED (internal error in some items; partial output exists)       |
 | 6    | Determinism check failed                                                 |
 | 70   | Internal error (bug); a crash report is written                          |
 
 ---
 
-## 2. Configuration file: `recast.toml`
+## 2. Configuration file: `ferricast.toml`
 
 Complete reference with defaults.
 
@@ -167,11 +167,11 @@ abi = "c"
 panic = "abort"                      # "abort" | "unwind"
 exports = ["mylib_*"]                # exported symbol patterns
 build_system = "cmake"               # cmake | bazel | make | meson | custom
-switch_prefix = "RECAST_USE_RUST_"
+switch_prefix = "FERRICAST_USE_RUST_"
 keep_original_headers = true
 
 [output]
-dir = "recast-out"
+dir = "ferricast-out"
 crate_dir = "rust"
 rust_edition = "2021"
 msrv = "1.85"
@@ -193,7 +193,7 @@ Validation rules:
 
 ---
 
-## 3. Contracts file: `recast-contracts.toml`
+## 3. Contracts file: `ferricast-contracts.toml`
 
 Contracts state facts the analysis cannot derive (document 05 section 12). Full schema:
 
@@ -262,20 +262,20 @@ Rules:
 - Every contract fact is `Assumed` and listed in the report.
 - Missing required contract data for an exported symbol: the shim generator refuses and names the exact key needed.
 - `reason` is required on `[[assume]]`.
-- `recast contracts suggest` writes drafts to `recast-contracts.suggested.toml` with a comment per entry stating the evidence and confidence. Suggested files are never loaded automatically.
+- `ferricast contracts suggest` writes drafts to `ferricast-contracts.suggested.toml` with a comment per entry stating the evidence and confidence. Suggested files are never loaded automatically.
 
 ---
 
-## 4. Output layout: `recast-out/`
+## 4. Output layout: `ferricast-out/`
 
 ```
-recast-out/
+ferricast-out/
   manifest.json                 # tool version, hashes, config, toolchains, timings
-  ast/                          # recast-ast/1 per translation unit
-  tir/                          # recast-ir/1, one file per module
+  ast/                          # ferricast-ast/1 per translation unit
+  tir/                          # ferricast-ir/1, one file per module
   facts/                        # fact tables as JSON, one per analysis
   findings.json                 # all findings, stable order
-  plan.json                     # from recast plan
+  plan.json                     # from ferricast plan
   rust/                         # the generated crate (document 06 section 17)
   explain/                      # per-item explanation records
   verify/                       # verification artifacts (document 07 section 7)
@@ -315,31 +315,31 @@ Severity: `error` (blocks), `warning`, `note`. Codes: `UB-nnn`, `UNSUPPORTED:<co
 
 ## 6. Environment variables
 
-| Variable           | Effect                                  |
-| ------------------ | --------------------------------------- |
-| `RECAST_CONFIG`    | Default config path                     |
-| `RECAST_LOG`       | Log filter (`info`, `debug`, per-crate) |
-| `RECAST_CACHE_DIR` | Override cache location                 |
-| `NO_COLOR`         | Disable color                           |
+| Variable              | Effect                                  |
+| --------------------- | --------------------------------------- |
+| `FERRICAST_CONFIG`    | Default config path                     |
+| `FERRICAST_LOG`       | Log filter (`info`, `debug`, per-crate) |
+| `FERRICAST_CACHE_DIR` | Override cache location                 |
+| `NO_COLOR`            | Disable color                           |
 
-Nothing in the environment may change translation output except `RECAST_CONFIG` selecting a different file.
+Nothing in the environment may change translation output except `FERRICAST_CONFIG` selecting a different file.
 
 ---
 
 ## 7. Machine interface
 
-`--format json` makes every command print one JSON object per line (events: `stage_started`, `stage_finished`, `finding`, `item_done`, `verdict`) so CI systems and IDE plugins can follow progress. A stable subset of this stream is part of the public API (schema `recast-events/1`).
+`--format json` makes every command print one JSON object per line (events: `stage_started`, `stage_finished`, `finding`, `item_done`, `verdict`) so CI systems and IDE plugins can follow progress. A stable subset of this stream is part of the public API (schema `ferricast-events/1`).
 
 ---
 
 ## 8. Example sessions
 
 ```
-$ recast init
-$ recast scan                        # what's in here, how hard is it
-$ recast plan                        # which module first
-$ recast contracts suggest           # draft API assumptions; edit them
-$ recast run --module parser         # translate + verify + gate
-$ recast explain fn:parser::parse    # why was this T2?
-$ recast export-build                # CMake integration with RECAST_USE_RUST_PARSER switch
+$ ferricast init
+$ ferricast scan                        # what's in here, how hard is it
+$ ferricast plan                        # which module first
+$ ferricast contracts suggest           # draft API assumptions; edit them
+$ ferricast run --module parser         # translate + verify + gate
+$ ferricast explain fn:parser::parse    # why was this T2?
+$ ferricast export-build                # CMake integration with FERRICAST_USE_RUST_PARSER switch
 ```

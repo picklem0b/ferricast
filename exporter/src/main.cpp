@@ -1192,14 +1192,14 @@ int main(int argc, char **argv) {
     } else if (argument == "--file" && index + 1 < argc) {
       file = argv[++index];
     } else {
-      llvm::errs() << "usage: recast-exporter --compdb <compile_commands.json> "
+      llvm::errs() << "usage: ferricast-exporter --compdb <compile_commands.json> "
                       "[--file <source>]\n";
       return 2;
     }
   }
 
   if (compdb.empty()) {
-    llvm::errs() << "recast-exporter: --compdb is required\n";
+    llvm::errs() << "ferricast-exporter: --compdb is required\n";
     return 2;
   }
 
@@ -1208,7 +1208,7 @@ int main(int argc, char **argv) {
       clang::tooling::JSONCompilationDatabase::loadFromFile(
           compdb, error, clang::tooling::JSONCommandLineSyntax::AutoDetect);
   if (!database) {
-    llvm::errs() << "recast-exporter: " << error << "\n";
+    llvm::errs() << "ferricast-exporter: " << error << "\n";
     return 3;
   }
 
@@ -1219,7 +1219,7 @@ int main(int argc, char **argv) {
     files = database->getAllFiles();
   }
   if (files.empty()) {
-    llvm::errs() << "recast-exporter: no source files in " << compdb << "\n";
+    llvm::errs() << "ferricast-exporter: no source files in " << compdb << "\n";
     return 3;
   }
 
@@ -1232,17 +1232,17 @@ int main(int argc, char **argv) {
   }
 
   if (!state.refused.empty()) {
-    llvm::errs() << "recast-exporter: " << state.refused << "\n";
+    llvm::errs() << "ferricast-exporter: " << state.refused << "\n";
     return 3;
   }
 
   if (!state.target.has_value()) {
-    llvm::errs() << "recast-exporter: no translation unit was read\n";
+    llvm::errs() << "ferricast-exporter: no translation unit was read\n";
     return 4;
   }
 
   Object root;
-  root["schema"] = "recast-ast/1";
+  root["schema"] = "ferricast-ast/1";
   root["target"] = std::move(*state.target);
 
   std::sort(state.defines.begin(), state.defines.end());

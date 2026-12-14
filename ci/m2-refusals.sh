@@ -7,14 +7,14 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-c
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -51,15 +51,15 @@ PY
 
   checked=$((checked + 1))
   local stage=
-  if ! "$recast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
+  if ! "$ferricast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
       --out "$dir" >/dev/null 2>"$dir/err"; then
     stage=export
-  elif ! "$recast" analyze --out "$dir" >/dev/null 2>"$dir/err"; then
+  elif ! "$ferricast" analyze --out "$dir" >/dev/null 2>"$dir/err"; then
     stage=analyze
-  elif ! "$recast" translate --out "$dir" >/dev/null 2>"$dir/err"; then
+  elif ! "$ferricast" translate --out "$dir" >/dev/null 2>"$dir/err"; then
     stage=translate
   elif [[ -f "$dir/case.json" ]] &&
-      ! "$recast" verify --case "$dir/case.json" --source "$dir/source.c" \
+      ! "$ferricast" verify --case "$dir/case.json" --source "$dir/source.c" \
         --out "$dir" --format json >/dev/null 2>"$dir/err"; then
     stage=verify
   fi
@@ -75,7 +75,7 @@ PY
     return 1
   fi
   refused=$((refused + 1))
-  echo "refused $name ($stage): $(tail -1 "$dir/err" | sed 's/^recast: //')"
+  echo "refused $name ($stage): $(tail -1 "$dir/err" | sed 's/^ferricast: //')"
 }
 
 snippet return_pointer <<'C'

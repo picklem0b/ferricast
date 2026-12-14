@@ -30,7 +30,7 @@ Every pointer-like or memory-managing construct is translated using one of five 
 | **T1** | Index and handle based | `Vec<T>` arenas with `usize`/newtype handles instead of pointers                                                        | Compiler-proved (bounds-checked indexing)                                                           | Small (index bounds checks, indirection)                     | None                     |
 | **T2** | Runtime-checked safe   | `Rc`/`Arc`, `Cell`, `RefCell`, `Mutex`/`RwLock`, atomics, checked cells                                                 | Memory-safe; violations of the original aliasing discipline become panics (or errors) instead of UB | Reference counting or borrow flag checks; measured in report | None                     |
 | **T3** | Contained unsafe       | `unsafe` blocks, each small, each wrapped in a safe function with documented invariants and, where possible, assertions | Not compiler-proved; correctness rests on the documented invariant                                  | Minimal, assertions optional                                 | Yes, individually listed |
-| **T4** | Flagged / preserved    | A Rust stub with the same signature calling the original C/C++ through FFI (`recast-interop`)                           | None gained; behavior unchanged                                                                     | FFI call overhead                                            | Boundary only            |
+| **T4** | Flagged / preserved    | A Rust stub with the same signature calling the original C/C++ through FFI (`ferricast-interop`)                        | None gained; behavior unchanged                                                                     | FFI call overhead                                            | Boundary only            |
 
 Rules:
 
@@ -77,7 +77,7 @@ Target-dependent; derived from the `Target` record (document 04 section 1.3). Th
 | C/C++                               | Rust                                                                                                                                                                              | Notes                                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `bool`                              | `bool`                                                                                                                                                                            |                                                                                      |
-| `char`                              | `u8` when used as a byte or in text; `i8` when signed arithmetic on `char` is proven; `core::ffi::c_char` at FFI boundaries                                                       | Signedness of `char` is platform-defined; recast records the target setting          |
+| `char`                              | `u8` when used as a byte or in text; `i8` when signed arithmetic on `char` is proven; `core::ffi::c_char` at FFI boundaries                                                       | Signedness of `char` is platform-defined; ferricast records the target setting       |
 | `signed char` / `unsigned char`     | `i8` / `u8`                                                                                                                                                                       |                                                                                      |
 | `short` / `unsigned short`          | `i16` / `u16`                                                                                                                                                                     |                                                                                      |
 | `int` / `unsigned int`              | `i32` / `u32`                                                                                                                                                                     | Only if target `int` is 32 bits; otherwise fixed-width by `int_bits`                 |
@@ -223,22 +223,22 @@ Recursive functions translate directly. The report notes recursion depth risks; 
 
 ## 7. Memory management constructs
 
-| C/C++                                               | Rust (tier)                                                                | Notes                                                                                                                        |
-| --------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `new T(args)` assigned to owning pointer            | `Box::new(T::new(args))` (T0)                                              |                                                                                                                              |
-| `new T[n]`                                          | `vec![T::default(); n]` or `Vec::with_capacity` + init (T0)                | Zero-initialization difference: `new T[n]` leaves scalars uninitialized (UB to read); recast initializes (`UB-005` recorded) |
-| `delete p` / `delete[] p`                           | Dropping the owner (end of scope, `drop(p)`, reassignment)                 | Explicit `drop` emitted only when the original order of destruction matters                                                  |
-| `malloc(n * sizeof(T))`                             | `Vec<T>` (zero-initialized) or `Box<[T]>`                                  | `calloc` -> `vec![0; n]`                                                                                                     |
-| `realloc`                                           | `Vec::resize` or `reserve`                                                 |                                                                                                                              |
-| `free(p)`                                           | Drop                                                                       |                                                                                                                              |
-| `memcpy(dst, src, n*sizeof(T))` with proven extents | `dst[..n].copy_from_slice(&src[..n])` (`Copy` types) or `clone_from_slice` | Overlap is `UB-017`; `memmove` -> `copy_within`                                                                              |
-| `memset(p, v, n)`                                   | `slice.fill(v)` for element-size-1 types, else a loop or typed fill        |                                                                                                                              |
-| `std::make_unique<T>(args)`                         | `Box::new(T::new(args))`                                                   | `unique_ptr` may be null: `Option<Box<T>>` unless proven non-null                                                            |
-| `std::make_shared<T>`                               | `Rc::new` / `Arc::new`                                                     |                                                                                                                              |
-| `std::weak_ptr<T>`                                  | `Weak<T>`                                                                  |                                                                                                                              |
-| Placement new, custom allocators, `std::pmr`        | T4                                                                         |                                                                                                                              |
-| RAII (destructors on scope exit)                    | `Drop` plus scoping                                                        | Destruction order of locals matches C++ (reverse declaration)                                                                |
-| `std::move`                                         | By-value move                                                              | See 5.2                                                                                                                      |
+| C/C++                                               | Rust (tier)                                                                | Notes                                                                                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `new T(args)` assigned to owning pointer            | `Box::new(T::new(args))` (T0)                                              |                                                                                                                                 |
+| `new T[n]`                                          | `vec![T::default(); n]` or `Vec::with_capacity` + init (T0)                | Zero-initialization difference: `new T[n]` leaves scalars uninitialized (UB to read); ferricast initializes (`UB-005` recorded) |
+| `delete p` / `delete[] p`                           | Dropping the owner (end of scope, `drop(p)`, reassignment)                 | Explicit `drop` emitted only when the original order of destruction matters                                                     |
+| `malloc(n * sizeof(T))`                             | `Vec<T>` (zero-initialized) or `Box<[T]>`                                  | `calloc` -> `vec![0; n]`                                                                                                        |
+| `realloc`                                           | `Vec::resize` or `reserve`                                                 |                                                                                                                                 |
+| `free(p)`                                           | Drop                                                                       |                                                                                                                                 |
+| `memcpy(dst, src, n*sizeof(T))` with proven extents | `dst[..n].copy_from_slice(&src[..n])` (`Copy` types) or `clone_from_slice` | Overlap is `UB-017`; `memmove` -> `copy_within`                                                                                 |
+| `memset(p, v, n)`                                   | `slice.fill(v)` for element-size-1 types, else a loop or typed fill        |                                                                                                                                 |
+| `std::make_unique<T>(args)`                         | `Box::new(T::new(args))`                                                   | `unique_ptr` may be null: `Option<Box<T>>` unless proven non-null                                                               |
+| `std::make_shared<T>`                               | `Rc::new` / `Arc::new`                                                     |                                                                                                                                 |
+| `std::weak_ptr<T>`                                  | `Weak<T>`                                                                  |                                                                                                                                 |
+| Placement new, custom allocators, `std::pmr`        | T4                                                                         |                                                                                                                                 |
+| RAII (destructors on scope exit)                    | `Drop` plus scoping                                                        | Destruction order of locals matches C++ (reverse declaration)                                                                   |
+| `std::move`                                         | By-value move                                                              | See 5.2                                                                                                                         |
 
 The build point `v1.3.17` implements the one-object half of the `malloc` row only: `T *p = malloc(sizeof(T))` is a `Box<T>`, `free(p)` is the drop at that statement, and the object is zero-initialized (`UB-005` note). A heap array, `calloc`, `realloc` and lending the pointer to a call are refused by name until the extent and ownership models land; the audit page lists the refusals.
 
@@ -261,15 +261,15 @@ pub struct Handle<T> { idx: u32, gen: u32, _p: core::marker::PhantomData<fn() ->
 - Handles carry a generation counter so stale handles are detected (turning use-after-free into a checked error, not UB).
 - Pointer fields of type `T*` into the structure become `Option<Handle<T>>`.
 - Requires that all objects of the type are allocated in the arena (closed world for that type); otherwise T2.
-- `recast_rt::arena` provides the implementation.
+- `ferricast_rt::arena` provides the implementation.
 
 ### 8.2 T2: runtime-checked sharing
 
 - `Rc<T>` / `Arc<T>` for shared ownership.
 - `Rc<RefCell<T>>` / `Arc<Mutex<T>>` for shared **mutable** ownership.
 - `Cell<T>` for `Copy` data accessed through aliased `&` references (zero overhead).
-- Borrow-flag violations (`RefCell` double mutable borrow) panic with a message naming the original source location (recorded via `#[track_caller]` helpers in `recast_rt::checked`); each occurrence in testing is an indication that the original relied on a pattern whose safety the analysis could not show.
-- **[Research]** This tier corresponds to the approach used by Cpp2Rust (runtime-enforced ownership and mutability checks to reconcile C++ aliasing with Rust's ownership model), whose measured overhead ranged from about 2% on one benchmark to about 6x on a pointer-arithmetic-heavy one. recast's report measures and publishes its own overhead for each run.
+- Borrow-flag violations (`RefCell` double mutable borrow) panic with a message naming the original source location (recorded via `#[track_caller]` helpers in `ferricast_rt::checked`); each occurrence in testing is an indication that the original relied on a pattern whose safety the analysis could not show.
+- **[Research]** This tier corresponds to the approach used by Cpp2Rust (runtime-enforced ownership and mutability checks to reconcile C++ aliasing with Rust's ownership model), whose measured overhead ranged from about 2% on one benchmark to about 6x on a pointer-arithmetic-heavy one. ferricast's report measures and publishes its own overhead for each run.
 
 ---
 
@@ -279,14 +279,14 @@ pub struct Handle<T> { idx: u32, gen: u32, _p: core::marker::PhantomData<fn() ->
 
 C++ strings are byte sequences; Rust `String`/`&str` must be valid UTF-8. Mapping them directly would turn a non-UTF-8 byte into a panic or corruption.
 
-- `std::string` -> `recast_rt::ByteString` (a thin wrapper over `Vec<u8>` with a string-like API: `push_str`, `find`, `substr`, `c_str`, comparison, `+`, and so on).
-- `const std::string&` and `std::string_view` -> `&[u8]`-backed `&ByteStr` (`recast_rt::ByteStr`).
+- `std::string` -> `ferricast_rt::ByteString` (a thin wrapper over `Vec<u8>` with a string-like API: `push_str`, `find`, `substr`, `c_str`, comparison, `+`, and so on).
+- `const std::string&` and `std::string_view` -> `&[u8]`-backed `&ByteStr` (`ferricast_rt::ByteStr`).
 - `const char*` strings with `NulTerminated` extent -> `&CStr` / `CString`.
 - Promotion to `String`/`&str`: allowed when **all** producers and consumers of a given string place are proven to hold UTF-8 (for example string literals only passed to formatting) or when `assume_utf8 = true` is set (default `false`, recorded as an assumption).
 - String literals: `"abc"` as `const char*` -> `b"abc\0"` as `&CStr` or `&[u8]` by use; as `std::string` initializer -> `ByteString::from(b"abc")`.
 - Narrow, wide and UTF-16/32 strings map to `Vec<u16>`/`Vec<u32>` wrappers of the same family.
 
-### 9.2 The runtime support crate `recast-rt`
+### 9.2 The runtime support crate `ferricast-rt`
 
 Shipped as a normal crate that generated code depends on. Contents (each module documented and tested; `#![forbid(unsafe_code)]` except `ffi` and `raw`):
 
@@ -300,10 +300,10 @@ Shipped as a normal crate that generated code depends on. Contents (each module 
 | `exception`   | Exceptions-as-values                                                  | `CppException` enum: `Logic(String)`, `InvalidArgument`, `OutOfRange`, `Runtime`, `BadAlloc`, `Other(Box<dyn Any + Send>)` etc.                                |
 | `stdio`       | C stdio shims                                                         | Safe wrappers for `FILE` operations implemented over `std::fs`/`std::io`; `printf`-style formatting helpers for format strings that are not constants          |
 | `collections` | Behavior-preserving collections                                       | `OrderedMap` (comparator-driven, wraps `BTreeMap` with a key wrapper), `StableSort`, `UnstableSort`                                                            |
-| `ffi`         | **The only module with `unsafe`** used by T4 stubs and exported shims | `extern "C"` helpers, `catch_unwind` guards, buffer conversion helpers, allocator bridge (`recast_alloc`/`recast_free`)                                        |
+| `ffi`         | **The only module with `unsafe`** used by T4 stubs and exported shims | `extern "C"` helpers, `catch_unwind` guards, buffer conversion helpers, allocator bridge (`ferricast_alloc`/`ferricast_free`)                                  |
 | `raw`         | Contained unsafe utilities for T3                                     | Bounds-asserting raw-pointer wrappers                                                                                                                          |
 
-Policy: each `unsafe` block in `recast-rt` has a `// SAFETY:` comment stating the invariant and a test. The crate's unsafe count is reported separately from the translated code's.
+Policy: each `unsafe` block in `ferricast-rt` has a `// SAFETY:` comment stating the invariant and a test. The crate's unsafe count is reported separately from the translated code's.
 
 ---
 
@@ -333,7 +333,7 @@ C `for (init; cond; step)` -> `{ init; while cond { body; step } }`, with care f
 **[Decision]** Exceptions are translated to `Result` where _analyzable_, and to unwinding panics at boundaries where not.
 
 - **Analyzable**: a function whose `throw` sites and the call graph below it can be enumerated (types known, all `catch` handlers visible in the module) -> `Result<T, E>` where `E` is an enum of the exception types that can escape, or `CppException`. `throw X` -> `return Err(X.into())`; `try/catch` -> `match`; calls that may throw use `?`. Destructors run correctly because Rust unwinds by early return.
-- **Not analyzable** (exceptions crossing into unknown code, `catch(...)` with rethrow of unknown types): the function is translated with `panic_any`/`catch_unwind` using `recast_rt::exception`, and the construct is recorded (T2-class runtime behavior); or flagged by config.
+- **Not analyzable** (exceptions crossing into unknown code, `catch(...)` with rethrow of unknown types): the function is translated with `panic_any`/`catch_unwind` using `ferricast_rt::exception`, and the construct is recorded (T2-class runtime behavior); or flagged by config.
 - **`noexcept` violations** (a throw escapes a `noexcept` function): C++ calls `std::terminate`; translation emits `abort`, matching.
 - **Across FFI**: exceptions and panics MUST NOT cross the boundary (document 08 section 4.4).
 
@@ -384,7 +384,7 @@ Instances of standard containers are mapped by the library table (section 14), n
 
 ## 14. Standard library mapping
 
-All mappings are defined in `models/cxx-std.toml` (recast's library database) and the corresponding runtime crate code. A mapping lists: Rust type, constructors, methods, behavioral differences, and verification notes. Items not in the table are T4 (flagged) unless a contract says otherwise.
+All mappings are defined in `models/cxx-std.toml` (ferricast's library database) and the corresponding runtime crate code. A mapping lists: Rust type, constructors, methods, behavioral differences, and verification notes. Items not in the table are T4 (flagged) unless a contract says otherwise.
 
 ### 14.1 Containers
 
@@ -394,7 +394,7 @@ All mappings are defined in `models/cxx-std.toml` (recast's library database) an
 | `std::array<T, N>`                                | `[T; N]`                                                                                              |                                                                                                                                                                                                                                     |
 | `std::deque<T>`                                   | `VecDeque<T>`                                                                                         |                                                                                                                                                                                                                                     |
 | `std::list<T>`                                    | `LinkedList<T>` or `Vec` by usage; stable iterators across mutation are flagged                       |                                                                                                                                                                                                                                     |
-| `std::map<K, V, Cmp>`                             | `recast_rt::OrderedMap` (a `BTreeMap` with comparator wrapper)                                        | Ordering by comparator `Cmp` must be a strict weak ordering; mapping verifies comparator is expressible as `Ord`                                                                                                                    |
+| `std::map<K, V, Cmp>`                             | `ferricast_rt::OrderedMap` (a `BTreeMap` with comparator wrapper)                                     | Ordering by comparator `Cmp` must be a strict weak ordering; mapping verifies comparator is expressible as `Ord`                                                                                                                    |
 | `std::set<T, Cmp>`                                | `OrderedSet` similarly                                                                                |                                                                                                                                                                                                                                     |
 | `std::unordered_map`/`unordered_set`              | `HashMap`/`HashSet` with a deterministic hasher in test builds                                        | Iteration order differs from C++ and is unspecified in both languages; characterization tests MUST NOT depend on it; report notes sites that iterate and produce observable output                                                  |
 | `std::pair`, `std::tuple`                         | `(A, B)`, tuples (or named struct if fields accessed by `first`/`second` frequently, for readability) |                                                                                                                                                                                                                                     |
@@ -403,7 +403,7 @@ All mappings are defined in `models/cxx-std.toml` (recast's library database) an
 | `std::span<T>`                                    | `&[T]` / `&mut [T]`                                                                                   |                                                                                                                                                                                                                                     |
 | `std::string_view`                                | `&ByteStr`                                                                                            |                                                                                                                                                                                                                                     |
 | `std::stack`, `std::queue`, `std::priority_queue` | `Vec`, `VecDeque`, `BinaryHeap` (with comparator wrapper)                                             | Heap tie-order among equal elements may differ; noted                                                                                                                                                                               |
-| `std::bitset<N>`                                  | `recast_rt::BitSet<N>`                                                                                |                                                                                                                                                                                                                                     |
+| `std::bitset<N>`                                  | `ferricast_rt::BitSet<N>`                                                                             |                                                                                                                                                                                                                                     |
 
 ### 14.2 Algorithms
 
@@ -420,16 +420,16 @@ Elements of `std::sort`-like results that depend on instability (equal elements'
 
 ### 14.3 Smart pointers and utilities
 
-See section 7. `std::function` -> `Box<dyn Fn...>` / `Rc<dyn Fn...>`; `std::bind` -> closures; `std::chrono` -> `std::time` types with unit-preserving wrappers; `std::random` engines -> **bit-exact** reimplementation of the specific engine (`mt19937` and so on) in `recast_rt` where determinism matters, else flagged (the Rust `rand` crate does not reproduce C++ sequences).
+See section 7. `std::function` -> `Box<dyn Fn...>` / `Rc<dyn Fn...>`; `std::bind` -> closures; `std::chrono` -> `std::time` types with unit-preserving wrappers; `std::random` engines -> **bit-exact** reimplementation of the specific engine (`mt19937` and so on) in `ferricast_rt` where determinism matters, else flagged (the Rust `rand` crate does not reproduce C++ sequences).
 
 ### 14.4 I/O and formatting
 
-- **`printf`-family with literal formats**: parse the format at translation time. Supported conversions: `d i u x X o c s f e g p %` with flags, width, precision, length modifiers. Map to `print!`/`println!`/`format!`/`write!` with equivalent format specs where Rust's formatter reproduces the output exactly; otherwise use `recast_rt::stdio::cformat` which implements C semantics byte-for-byte (for example `%g`, `%a`, `%p`). Argument-type mismatches with the format (a classic `UB`) are findings.
-- **Non-literal formats** -> `recast_rt::stdio::cformat_dyn` (interprets format at run time) or T4 by config.
-- **iostream** (`std::cout << x`) -> `write!` to `stdout`/`stderr` handles, with `std::endl` flushing semantics preserved; formatting manipulators (`std::setw`, `std::hex`, and so on) map to format specs or to `recast_rt::iofmt` helpers.
-- **`FILE*`** -> `recast_rt::stdio::File` (owning handle with C-like API) when the pointer is owning and used with a recognized set of functions; otherwise T4.
+- **`printf`-family with literal formats**: parse the format at translation time. Supported conversions: `d i u x X o c s f e g p %` with flags, width, precision, length modifiers. Map to `print!`/`println!`/`format!`/`write!` with equivalent format specs where Rust's formatter reproduces the output exactly; otherwise use `ferricast_rt::stdio::cformat` which implements C semantics byte-for-byte (for example `%g`, `%a`, `%p`). Argument-type mismatches with the format (a classic `UB`) are findings.
+- **Non-literal formats** -> `ferricast_rt::stdio::cformat_dyn` (interprets format at run time) or T4 by config.
+- **iostream** (`std::cout << x`) -> `write!` to `stdout`/`stderr` handles, with `std::endl` flushing semantics preserved; formatting manipulators (`std::setw`, `std::hex`, and so on) map to format specs or to `ferricast_rt::iofmt` helpers.
+- **`FILE*`** -> `ferricast_rt::stdio::File` (owning handle with C-like API) when the pointer is owning and used with a recognized set of functions; otherwise T4.
 - **`std::fstream`, `std::ifstream`, `std::ofstream`** -> `std::fs::File` wrappers with buffered readers/writers.
-- **`errno`** -> thread-local `recast_rt::errno` updated by shim functions that model it.
+- **`errno`** -> thread-local `ferricast_rt::errno` updated by shim functions that model it.
 
 ### 14.5 Concurrency
 
@@ -489,7 +489,7 @@ inline assembly; `setjmp`/`longjmp`; computed `goto`; user-defined variadic func
 
 For each flagged function `f`:
 
-1. The interop stage generates a C-ABI wrapper in C++ (`extern "C" R recast_wrap_f(args)`) that calls the original `f` and converts exceptions to status codes.
+1. The interop stage generates a C-ABI wrapper in C++ (`extern "C" R ferricast_wrap_f(args)`) that calls the original `f` and converts exceptions to status codes.
 2. The Rust crate gets a function with the **same Rust signature the translation would otherwise have produced**, implemented as a safe wrapper over the `extern "C"` declaration (the wrapper is in the `ffi` module group).
 3. Callers in translated code call it like any other function, so a single flagged function does not infect its callers.
 4. The build links the original C++ object for flagged items.
@@ -504,7 +504,7 @@ Argument and result conversion at the boundary uses the ownership conventions in
 <output-root>/
   Cargo.toml                 // workspace or single crate, edition, features from config atoms, profile settings
   rust-toolchain.toml        // pinned toolchain
-  recast-manifest.json         // tool version, input hashes, rule-set hash, tier map summary
+  ferricast-manifest.json         // tool version, input hashes, rule-set hash, tier map summary
   src/
     lib.rs                   // module tree mirrors source layout; crate-level lints
     <module>/...rs           // one Rust module per source module (directory or namespace group)
@@ -533,7 +533,7 @@ default = [ <default-on features from configuration atoms> ]
 use_fast = []                           # one per feature atom
 
 [dependencies]
-recast-rt = { version = "=<exact>", default-features = false }
+ferricast-rt = { version = "=<exact>", default-features = false }
 
 [profile.release]
 overflow-checks = true                  # when int_overflow = "panic"
@@ -542,7 +542,7 @@ panic = "abort"                         # when the crate is linked into C/C++ (d
 
 Lint header in each module (T0 to T2): `#![forbid(unsafe_code)]`. Crate-level: `#![deny(warnings)]` is **not** emitted by default (generated code may legitimately produce warnings); `clippy` is run with a configured set in verification.
 
-Source comments: every translated function carries `/// recast: translated from <file>:<line> [rules: ...] [tier: Tn]`; original comments attached to AST nodes (as exposed by Clang's raw-comment support) are carried over as ordinary comments.
+Source comments: every translated function carries `/// ferricast: translated from <file>:<line> [rules: ...] [tier: Tn]`; original comments attached to AST nodes (as exposed by Clang's raw-comment support) are carried over as ordinary comments.
 
 ---
 
@@ -575,7 +575,7 @@ For every item and every tier decision, write a JSON record under `explain/`:
 }
 ```
 
-`recast explain <item>` renders these.
+`ferricast explain <item>` renders these.
 
 ---
 

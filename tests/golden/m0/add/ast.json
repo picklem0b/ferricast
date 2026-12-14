@@ -1,5 +1,5 @@
 {
-  "schema": "recast-ast/1",
+  "schema": "ferricast-ast/1",
   "target": {
     "char_signed": false,
     "endian": "little",

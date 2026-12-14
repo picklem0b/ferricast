@@ -31,13 +31,13 @@ Status: **Specified**.
 **Build**
 
 - Cargo workspace with the crates from document 03 (empty but compiling), `xtask`, lint and format config, pinned toolchain.
-- `recast-schema`: `recast-ast/1` types with serialization and schema validation.
+- `ferricast-schema`: `ferricast-ast/1` types with serialization and schema validation.
 - Exporter v0 (`exporter/`, C++ against Clang LibTooling): emit functions, basic types, statements and expressions for C; read `compile_commands.json`.
-- `recast-ir`: TIR types, validator (the ten invariants in document 04), dump format, ID scheme.
-- `recast-frontend`: AST to TIR for the L0 subset.
-- `recast-translate`: emit Rust for integer functions.
-- `recast-c`: `init`, `export`, `analyze`, `translate`, `version`, `doctor`.
-- `recast-testkit`: snippet harness, golden runner.
+- `ferricast-ir`: TIR types, validator (the ten invariants in document 04), dump format, ID scheme.
+- `ferricast-frontend`: AST to TIR for the L0 subset.
+- `ferricast-translate`: emit Rust for integer functions.
+- `ferricast-cli`: `init`, `export`, `analyze`, `translate`, `version`, `doctor`.
+- `ferricast-testkit`: snippet harness, golden runner.
 - CI "fast" pipeline.
 
 **Exit criteria**
@@ -60,7 +60,7 @@ Status: **Specified**.
 - Integer semantics and casts; `UB-001`, `UB-007`, `UB-008` detection by interval analysis.
 - Translation rules `TR-0xx`, `TR-3xx`, `TR-4xx` for the subset; naming; layout asserts for `#[repr(C)]` structs.
 - Goldens for each rule; L4 behavioral differential on snippets; L5 property-based on arithmetic.
-- `recast-verify` V0, V1 and V2 (whole-program tests, characterization for pure functions).
+- `ferricast-verify` V0, V1 and V2 (whole-program tests, characterization for pure functions).
 
 **Exit criteria**
 
@@ -80,7 +80,7 @@ Status: **Specified**.
 - Ownership constraints (section 3) via `ConstraintSolver` (Z3 backend), unsat-core handling, summaries (section 11).
 - Nullability, array extent with relational bounds, lifetime regions, escape analysis.
 - Library models for libc (`models/libc.toml`).
-- Tier selection (document 06 section 3); T0 to T2 forms; `recast-rt` modules `bytes`, `arena`, `checked`, `ub`, `numeric`.
+- Tier selection (document 06 section 3); T0 to T2 forms; `ferricast-rt` modules `bytes`, `arena`, `checked`, `ub`, `numeric`.
 - `UB-002`, `UB-003`, `UB-004`, `UB-006`, `UB-012`, `UB-015`.
 - L3 ground-truth suite; L7 soundness validation harness.
 - Idiom pass v1 (`IDM-001` to `IDM-005`, `IDM-008`).
@@ -103,7 +103,7 @@ Status: **Specified**.
 - V3 differential fuzz harness generation, V4 sanitizer/Miri integration, sandbox runner.
 - Link-swap test machinery stubs (full in M5).
 - Safety gate with profiles and gate rules (document 07 section 4).
-- Report schema `recast-report/1`, `report.md`, SARIF.
+- Report schema `ferricast-report/1`, `report.md`, SARIF.
 - Evidence classes; claim-language lint (CI fails if the report generator emits forbidden wording).
 - `verify`, `run`, `gate`, `report`, `explain`, `diff` commands.
 - Mutation testing harness (document 10 section 5).
@@ -114,7 +114,7 @@ Status: **Specified**.
 - Mutation kill rate >= 98% across V2 to V4 on the M2 corpus; surviving mutants reviewed.
 - Report passes schema validation; limitations statement present.
 - Determinism check (GATE-005) works on corpus.
-- `recast run` is the documented default workflow.
+- `ferricast run` is the documented default workflow.
 
 ---
 
@@ -147,7 +147,7 @@ Status: **Specified**.
 
 **Exit criteria**
 
-- A medium C library migrates one module at a time behind `RECAST_USE_RUST_<MODULE>`; original test suite passes unchanged in both settings.
+- A medium C library migrates one module at a time behind `FERRICAST_USE_RUST_<MODULE>`; original test suite passes unchanged in both settings.
 - Boundary tests pass under ASan/TSan; layout asserts hold.
 - Flagged-function stubs work end to end (a `setjmp` function stays in C and is called from Rust).
 
@@ -213,7 +213,7 @@ Status: **Specified**.
 **Build**
 
 - Documentation set finalized from this directory; user guide and migration playbook.
-- Packaging: static binaries, container image, `recast doctor` checks.
+- Packaging: static binaries, container image, `ferricast doctor` checks.
 - Benchmarks and evidence tables published with methodology.
 - Optional attestation signing.
 - Release pipeline with reproducible builds.

@@ -1,6 +1,6 @@
 # 04. TIR: The Internal Representation
 
-TIR (recast Intermediate Representation) is the single data structure every pipeline stage reads and writes. It is designed to satisfy four needs that pull in different directions:
+TIR (ferricast Intermediate Representation) is the single data structure every pipeline stage reads and writes. It is designed to satisfy four needs that pull in different directions:
 
 1. **Faithfulness**: it must capture C/C++ semantics precisely enough that analysis and translation are sound.
 2. **Structure**: it must preserve source structure (loops, `if`, `switch`, names, comments) so output Rust can be readable. A purely low-level IR (SSA/LLVM style) loses this.
@@ -31,7 +31,7 @@ Provenance {
   span: Span,                       // location in the *original* file (never in expanded text)
   macro_trail: Vec<MacroFrame>,     // empty if not from a macro; otherwise outermost-to-innermost
   config: ConfigCondition,          // boolean condition over macro/feature atoms under which this node exists
-  synthesized: Option<SynthKind>,   // set if recast generated the node (for example implicit constructor)
+  synthesized: Option<SynthKind>,   // set if ferricast generated the node (for example implicit constructor)
 }
 
 MacroFrame {
@@ -303,7 +303,7 @@ TIR holds analysis results in side tables keyed by `NodeId`, `ItemId` or `Place`
 | `tier_hint`        | ItemId                             | `Tier` lower bound required by analysis  | `06` section 3  |
 | `confidence`       | any fact                           | `Proven                                  | Likely          | Assumed        | Unknown`        | `05` section 1.3 |
 
-Every fact carries a `Justification` (list of rule IDs and evidence references) so `recast explain` can reconstruct why.
+Every fact carries a `Justification` (list of rule IDs and evidence references) so `ferricast explain` can reconstruct why.
 
 ---
 
@@ -319,14 +319,14 @@ Every fact carries a `Justification` (list of rule IDs and evidence references) 
 
 - **Primary format**: a compact binary encoding (Serde + a stable format such as `bincode` with explicit versioning or `postcard`) suitable for caching.
 - **Debug format**: JSON (`--emit-tir-json`), human-readable, with spans and IDs in text form.
-- **Textual dump** (`recast dump-tir`): a readable pseudo-code listing used in golden tests.
-- Every serialized file begins with a header `{ magic: "RECAST-TIR", schema_version, tool_version, target_hash }`. Readers MUST reject mismatched major versions.
+- **Textual dump** (`ferricast dump-tir`): a readable pseudo-code listing used in golden tests.
+- Every serialized file begins with a header `{ magic: "FERRICAST-TIR", schema_version, tool_version, target_hash }`. Readers MUST reject mismatched major versions.
 
 ---
 
 ## 10. Validation invariants
 
-`tir.validate()` MUST run after frontend construction, after every analysis, and before translation. It MUST fail the run (global error) if any invariant is violated, because that indicates a recast bug.
+`tir.validate()` MUST run after frontend construction, after every analysis, and before translation. It MUST fail the run (global error) if any invariant is violated, because that indicates a ferricast bug.
 
 1. Every `NodeId` and `ItemId` referenced exists.
 2. Every `Expr` has a `TypeId` and a value category.
@@ -353,7 +353,7 @@ int sum(const int *a, size_t n) {
 }
 ```
 
-TIR dump (`recast dump-tir`, abbreviated):
+TIR dump (`ferricast dump-tir`, abbreviated):
 
 ```
 fn sum  [id fn:c:@F@sum#*1I#l#]  linkage=External

@@ -43,7 +43,7 @@ Likelihood (L) and Impact (I): H / M / Lo. Each risk has a mitigation built into
 | ---- | ------------------------------------------------------------------------------------------- | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | B-01 | Well-funded or government-backed competitors (DARPA TRACTOR performers, GrammaTech, others) | H   | H   | Differentiate on verified evidence, incremental migration, reports usable for compliance; focus on a niche first (embedded or security-sensitive C libraries) |
 | B-02 | Free alternative (C2Rust plus manual work, open research tools) satisfies low-end users     | H   | M   | Target buyers who need evidence and support; keep faithful output free of surprises                                                                           |
-| B-03 | LLM-based translation improves fast and bypasses rule-based approach                        | M   | H   | The architecture is LLM-compatible: LLMs may propose, recast verifies. The verifier and report are the durable moat                                           |
+| B-03 | LLM-based translation improves fast and bypasses rule-based approach                        | M   | H   | The architecture is LLM-compatible: LLMs may propose, ferricast verifies. The verifier and report are the durable moat                                        |
 | B-04 | Customers expect "push button, done"                                                        | H   | M   | Clear scoping (`scan`, `plan`), honest feasibility estimates, tiers, no inflated claims                                                                       |
 | B-05 | Long sales cycles in regulated industries                                                   | H   | M   | Start with open-source and developer-led adoption; evidence packs later                                                                                       |
 | B-06 | Liability: customer ships mistranslated code                                                | M   | H   | Claim language rules, limitations statement, contractual scope, UB listing                                                                                    |
@@ -65,7 +65,7 @@ Format: Context, Decision, Consequences. IDs are stable and referenced elsewhere
 ### ADR-002: Use Clang as the frontend through a schema-versioned exporter
 
 - **Context.** C/C++ semantics (preprocessing, overload resolution, templates) are too complex to reimplement.
-- **Decision.** A small C++ exporter on LibTooling emits `recast-ast/1`; everything else is in Rust and independent of Clang.
+- **Decision.** A small C++ exporter on LibTooling emits `ferricast-ast/1`; everything else is in Rust and independent of Clang.
 - **Consequences.** Accuracy and compatibility come from Clang; Clang version is pinned; the Rust core can be tested with schema fixtures.
 
 ### ADR-003: No AI in the core translation path
@@ -167,7 +167,7 @@ Each has a recommended default so the builder is never blocked.
 | Q-05 | How to represent `T*` that is sometimes owner, sometimes borrow (flow-dependent) | Split into two Rust places vs enum vs T2                               | Place splitting when flow-separable; else T2                                                             | M2         |
 | Q-06 | Default for `assume_malloc_succeeds`                                             | false vs true                                                          | false (honest); document the performance and readability cost                                            | M2         |
 | Q-07 | Hash-map iteration order in tests                                                | Deterministic hasher in tests vs mark tests unordered                  | Both: deterministic in tests, and flag order-dependent output                                            | M6         |
-| Q-08 | Licensing model of the tool and `recast-rt`                                      | Permissive runtime + commercial core vs fully open vs source-available | Runtime crate permissively licensed (generated code depends on it); core decision for the business owner | Before M9  |
+| Q-08 | Licensing model of the tool and `ferricast-rt`                                   | Permissive runtime + commercial core vs fully open vs source-available | Runtime crate permissively licensed (generated code depends on it); core decision for the business owner | Before M9  |
 | Q-09 | Handling `char` signedness across targets                                        | Always `u8` vs per-target                                              | Per-target with recorded setting; `u8` when proven irrelevant                                            | M1         |
 | Q-10 | Should T2 default to `Rc`/`RefCell` or arena handles for graph data              | Rc vs arena                                                            | Arena when closed world proven; otherwise `Rc` + `Weak`                                                  | M2         |
 | Q-11 | Support for C++ coroutines                                                       | Never vs later                                                         | Flag; revisit after M7                                                                                   | M8         |
@@ -182,7 +182,7 @@ Each has a recommended default so the builder is never blocked.
 
 | ID   | Assumption                                                                 | If false                                                                              |
 | ---- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| A-01 | The input code compiles with Clang under the given `compile_commands.json` | Input error (exit 3); recast does not repair builds                                   |
+| A-01 | The input code compiles with Clang under the given `compile_commands.json` | Input error (exit 3); ferricast does not repair builds                                |
 | A-02 | Most real C/C++ code has dominant, simple ownership patterns               | R-01 materializes; tiers cover it with lower safety/performance                       |
 | A-03 | Customers value verified evidence over raw translation percentage          | Positioning shifts toward speed and automation; verification becomes optional profile |
 | A-04 | A rule-based core can reach useful T0 share without ML                     | Increase contracts and oracle loop; consider AI proposer earlier                      |

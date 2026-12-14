@@ -1,5 +1,5 @@
 {
-  "schema": "recast-case/1",
+  "schema": "ferricast-case/1",
   "calls": [
     { "function": "hex_digit", "args": [48] },
     { "function": "hex_digit", "args": [97] },

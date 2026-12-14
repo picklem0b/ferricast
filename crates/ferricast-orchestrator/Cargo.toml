@@ -1,0 +1,14 @@
+[package]
+name = "ferricast-orchestrator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Drives export, analysis, translation and verification as one pipeline."
+
+[dependencies]
+ferricast-ir = { path = "../ferricast-ir", version = "=1.4.0" }
+ferricast-analysis = { path = "../ferricast-analysis", version = "=1.4.0" }
+ferricast-report = { path = "../ferricast-report", version = "=1.4.0" }
+ferricast-verify = { path = "../ferricast-verify", version = "=1.4.0" }

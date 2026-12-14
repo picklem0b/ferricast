@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M3 exit criteria (document 11): the 98% mutation threshold on the M2 corpus,
 # a report that validates with its limitations statement, GATE-005, and
-# `recast run` as the one-step workflow from a compile database.
+# `ferricast run` as the one-step workflow from a compile database.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -9,14 +9,14 @@ cd "$root"
 
 bash ci/m3-mutation.sh
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-c
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -40,12 +40,12 @@ PY
 
 # One command, no pre-existing AST: `run` exports from the compile database,
 # then translates, verifies and gates. Exit 0 means the gate is not REJECT.
-"$recast" run --case "$case_dir/case.json" --source "$case_dir/source.c" \
+"$ferricast" run --case "$case_dir/case.json" --source "$case_dir/source.c" \
   --compdb "$work/compile_commands.json" --exporter "$exporter" \
   --out "$work/out" --profile standard --max-mutants 500 --quiet
 
-# Re-rendering validates report.json against recast-report/1 before it writes.
-"$recast" report --out "$work/out" --quiet
+# Re-rendering validates report.json against ferricast-report/1 before it writes.
+"$ferricast" report --out "$work/out" --quiet
 
 python3 - "$work/out" <<'PY'
 import json
@@ -60,7 +60,7 @@ def load(name):
 
 
 report = load("report/report.json")
-assert report["schema"] == "recast-report/1", report["schema"]
+assert report["schema"] == "ferricast-report/1", report["schema"]
 assert report["determinism"]["identical"] is True, report["determinism"]
 assert report["determinism"]["runs"] == 2, report["determinism"]
 assert report["verdict"] == "ACCEPT_WITH_NOTES", report["verdict"]
@@ -73,7 +73,7 @@ assert sum(mutation["by_rung"].values()) + mutation["killed_by_compile"] == muta
 )
 
 gate = load("verify/gate.json")
-assert gate["schema"] == "recast-gate/1", gate["schema"]
+assert gate["schema"] == "ferricast-gate/1", gate["schema"]
 assert gate["verdict"] == "ACCEPT_WITH_NOTES", gate["verdict"]
 failed = [rule["id"] for rule in gate["rules"] if rule["status"] == "fail"]
 assert not failed, failed

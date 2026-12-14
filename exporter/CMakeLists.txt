@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(recast-exporter LANGUAGES C CXX)
+project(ferricast-exporter LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,12 +23,12 @@ endif()
 find_package(LLVM REQUIRED CONFIG)
 find_package(Clang REQUIRED CONFIG)
 
-message(STATUS "recast exporter uses LLVM ${LLVM_PACKAGE_VERSION}")
+message(STATUS "ferricast exporter uses LLVM ${LLVM_PACKAGE_VERSION}")
 
-add_executable(recast-exporter src/main.cpp)
-target_include_directories(recast-exporter PRIVATE ${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS})
-target_link_libraries(recast-exporter PRIVATE clang-cpp LLVM)
+add_executable(ferricast-exporter src/main.cpp)
+target_include_directories(ferricast-exporter PRIVATE ${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS})
+target_link_libraries(ferricast-exporter PRIVATE clang-cpp LLVM)
 target_compile_definitions(
-  recast-exporter
+  ferricast-exporter
   PRIVATE __STDC_CONSTANT_MACROS __STDC_FORMAT_MACROS __STDC_LIMIT_MACROS
 )

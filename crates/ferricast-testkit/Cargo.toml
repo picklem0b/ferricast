@@ -1,0 +1,10 @@
+[package]
+name = "ferricast-testkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Golden-file and corpus helpers for ferricast's own test suites."
+
+[dependencies]

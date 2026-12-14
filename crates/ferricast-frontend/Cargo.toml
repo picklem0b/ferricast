@@ -1,0 +1,12 @@
+[package]
+name = "ferricast-frontend"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Lowers a ferricast-ast/1 export into ferricast's typed intermediate representation."
+
+[dependencies]
+ferricast-schema = { path = "../ferricast-schema", version = "=1.4.0" }
+ferricast-ir = { path = "../ferricast-ir", version = "=1.4.0" }

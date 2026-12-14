@@ -2,20 +2,20 @@
 # The three M0 exit criteria, checked against the real exporter.
 #   1. add and sum cross C -> AST -> TIR -> Rust, compile and agree at runtime
 #   2. two complete runs are byte-identical
-#   3. recast-ast/1 round-trips without loss
+#   3. ferricast-ast/1 round-trips without loss
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-c
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -44,9 +44,9 @@ PY
 "$exporter" --compdb "$work/compile_commands.json" >"$work/ast2.json"
 
 for run in out out2; do
-  "$recast" export --compdb "$work/compile_commands.json" --exporter "$exporter" --out "$work/$run" >/dev/null
-  "$recast" analyze --out "$work/$run" >/dev/null
-  "$recast" translate --out "$work/$run" >/dev/null
+  "$ferricast" export --compdb "$work/compile_commands.json" --exporter "$exporter" --out "$work/$run" >/dev/null
+  "$ferricast" analyze --out "$work/$run" >/dev/null
+  "$ferricast" translate --out "$work/$run" >/dev/null
 done
 
 if ! cmp -s "$work/ast1.json" "$work/ast2.json"; then
@@ -62,16 +62,16 @@ done
 echo "criterion 2: two complete runs are byte-identical"
 
 rustfmt --edition 2021 --check "$work/out/rust/src/lib.rs"
-rustc --edition=2021 --crate-type=lib --crate-name recast_out \
-  "$work/out/rust/src/lib.rs" -o "$work/librecast_out.rlib"
+rustc --edition=2021 --crate-type=lib --crate-name ferricast_out \
+  "$work/out/rust/src/lib.rs" -o "$work/libferricast_out.rlib"
 cat >"$work/rust_harness.rs" <<'RS'
 fn main() {
     let a = [1, 2, 3, 4];
-    println!("{} {} {}", recast_out::add(2, 3), recast_out::sum(&a), recast_out::checksum(2, 3));
+    println!("{} {} {}", ferricast_out::add(2, 3), ferricast_out::sum(&a), ferricast_out::checksum(2, 3));
 }
 RS
 rustc --edition=2021 "$work/rust_harness.rs" \
-  --extern recast_out="$work/librecast_out.rlib" -L "$work" -o "$work/rust-program"
+  --extern ferricast_out="$work/libferricast_out.rlib" -L "$work" -o "$work/rust-program"
 rust_output=$("$work/rust-program")
 
 cat >"$work/c_harness.c" <<'C'
@@ -101,6 +101,6 @@ if [[ "$rust_output" != "$c_output" ]]; then
 fi
 echo "criterion 1: add, sum and checksum compile and agree with C: $c_output"
 
-cargo test -q -p recast-schema --test round_trip
-echo "criterion 3: recast-ast/1 round-trips without loss"
+cargo test -q -p ferricast-schema --test round_trip
+echo "criterion 3: ferricast-ast/1 round-trips without loss"
 echo "M0 exit criteria pass"

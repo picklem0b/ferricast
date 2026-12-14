@@ -131,9 +131,9 @@ Baseline Andersen is cubic in the worst case but near-linear on real code with t
 
 For every pointer-typed _place_ (local, parameter, return value, field of a record, global), decide what role it plays in memory management. This is the analysis that determines whether a C++ `T*` becomes `Box<T>`, `&T`, `&mut T`, `Option<...>`, an index, or something runtime-checked.
 
-**[Research]** The Crown system (Zhang, David, Yu, Wang; CAV 2023) shows that a constraint-based, field- and flow-sensitive ownership analysis can scale to half a million lines in under ten seconds, and that it handles nested pointers and inductive data structures (linked lists, trees). It does so by making a strengthening assumption about the Rust ownership model that removes the need for a separate aliasing analysis. **[Research]** Its documented limitations (array pointers lacking metadata for synthesis, mutable local borrows needing lifetime analysis, access paths that break its ownership monotonicity assumption) are exactly the gaps recast fills with its array-extent analysis (section 5), lifetime analysis (section 8) and tiered fallbacks (document 06).
+**[Research]** The Crown system (Zhang, David, Yu, Wang; CAV 2023) shows that a constraint-based, field- and flow-sensitive ownership analysis can scale to half a million lines in under ten seconds, and that it handles nested pointers and inductive data structures (linked lists, trees). It does so by making a strengthening assumption about the Rust ownership model that removes the need for a separate aliasing analysis. **[Research]** Its documented limitations (array pointers lacking metadata for synthesis, mutable local borrows needing lifetime analysis, access paths that break its ownership monotonicity assumption) are exactly the gaps ferricast fills with its array-extent analysis (section 5), lifetime analysis (section 8) and tiered fallbacks (document 06).
 
-recast's ownership inference is inspired by this approach but is not a copy. The design below is the contract; the builder MAY implement it differently if the outputs and guarantees hold.
+ferricast's ownership inference is inspired by this approach but is not a copy. The design below is the contract; the builder MAY implement it differently if the outputs and guarantees hold.
 
 ### 3.2 Ownership domain
 
@@ -283,7 +283,7 @@ C/C++ code is not one program; it is a family of programs selected by preprocess
 
 **[Research]** The Hayroll system (PLDI 2026) identifies two problems with preprocess-first translators: they are incomplete on configurable software and they lose programmer-defined abstractions embedded in macros. Its remedy is a wrapper with two layers: a conditional-compilation layer that uses symbolic execution to derive activation conditions for each source line and splits the program into configuration-specific translation tasks, and a macro layer that classifies macros, tags macro-expanded nodes, and reconstructs macros as Rust functions or macros from the tags that survive translation. It reports preserving correctness across configurations and avoiding configuration explosion through symbolic execution.
 
-recast adopts that architecture as the model for its own frontend (section 6.1) and macro handling (section 7).
+ferricast adopts that architecture as the model for its own frontend (section 6.1) and macro handling (section 7).
 
 ### 6.1 Configuration model
 
@@ -296,11 +296,11 @@ ConfigurationDescriptor {
 ConfigCondition = boolean formula over atoms
 ```
 
-Modes (set in `recast.toml`, see document 09):
+Modes (set in `ferricast.toml`, see document 09):
 
 - `single` (default): one configuration, taken from the compile command. Fast, covers one build.
 - `listed`: user lists configurations (for example `linux-x86_64-release`, `windows-debug`).
-- `derived`: recast derives the set of conditions under which each line is active by symbolically executing the preprocessor, then emits Rust with `#[cfg(...)]` attributes for conditions that depend on **feature-like** atoms and chooses a representative configuration for **platform-like** atoms.
+- `derived`: ferricast derives the set of conditions under which each line is active by symbolically executing the preprocessor, then emits Rust with `#[cfg(...)]` attributes for conditions that depend on **feature-like** atoms and chooses a representative configuration for **platform-like** atoms.
 
 ### 6.2 Symbolic activation conditions
 
@@ -387,7 +387,7 @@ Algorithm:
 4. Derive function signatures: if the result borrows from exactly one parameter, elision applies (`fn f(x: &T) -> &U`); if from several, emit explicit lifetime parameters; if from none but a reference is returned, the reference must be `'static` or the construct is wrong (finding).
 5. Struct fields that hold references need lifetime parameters on the struct; the analysis lists them. When the structure of lifetimes becomes too complex (more than a configured number of distinct region parameters on a type, or recursive borrows), the translation prefers owned data, `Rc`, or handles over lifetime-parametrized types.
 
-_(refinement)_ **Compiler as oracle.** **[Research]** Laertes (Emre et al.) infers lifetimes and ownership by repeatedly asking the Rust compiler whether a candidate rewrite type-checks and using its error messages to adjust. recast MAY add an optional refinement loop that attempts a more precise form, runs `cargo check` with the pinned toolchain, and falls back to the previous form on failure. This is deterministic as long as the Rust toolchain version is pinned and recorded. Each accepted refinement MUST still pass the full verification ladder.
+_(refinement)_ **Compiler as oracle.** **[Research]** Laertes (Emre et al.) infers lifetimes and ownership by repeatedly asking the Rust compiler whether a candidate rewrite type-checks and using its error messages to adjust. ferricast MAY add an optional refinement loop that attempts a more precise form, runs `cargo check` with the pinned toolchain, and falls back to the previous form on failure. This is deterministic as long as the Rust toolchain version is pinned and recorded. Each accepted refinement MUST still pass the full verification ladder.
 
 ---
 
@@ -461,7 +461,7 @@ Key honesty rule: replacing UB with defined behavior changes behavior **only on 
 
 ### 10.4 Integer semantics decision
 
-C++ unsigned arithmetic wraps; signed overflow is UB. Rust arithmetic panics on overflow in debug builds and wraps in release builds unless `overflow-checks` is enabled. [Decision] recast emits:
+C++ unsigned arithmetic wraps; signed overflow is UB. Rust arithmetic panics on overflow in debug builds and wraps in release builds unless `overflow-checks` is enabled. [Decision] ferricast emits:
 
 - Unsigned arithmetic: explicit wrapping operations (`wrapping_add`, `wrapping_mul`, and so on) wherever overflow is _possible_ by range analysis, so behavior matches C++ exactly regardless of build profile.
 - Signed arithmetic: plain operators with `overflow-checks = true` set in the generated crate's release profile (config `int_overflow = "panic"`, default), so overflow panics instead of being silently wrapped; or explicit `wrapping_*` operations when `int_overflow = "wrap"`, which matches what typical hardware compilers do in practice but hides a latent bug.
@@ -493,7 +493,7 @@ Inside an SCC, iterate to a fixed point with a deterministic order (sort by `Ite
 
 ### 11.2 Library models
 
-Calls to external functions (libc, POSIX, the C++ standard library) use **model files** (`models/libc.toml`, `models/posix.toml`, `models/cxx-std.toml`) shipped with recast. A model states, per function: ownership of arguments and results, nullability, buffer-size relationships (for example `memcpy(dst, src, n)` writes `n` bytes into `dst`, reads `n` bytes from `src`, requires non-overlap), side effects, and whether the function can fail with `errno`.
+Calls to external functions (libc, POSIX, the C++ standard library) use **model files** (`models/libc.toml`, `models/posix.toml`, `models/cxx-std.toml`) shipped with ferricast. A model states, per function: ownership of arguments and results, nullability, buffer-size relationships (for example `memcpy(dst, src, n)` writes `n` bytes into `dst`, reads `n` bytes from `src`, requires non-overlap), side effects, and whether the function can fail with `errno`.
 
 Example (`models/libc.toml`):
 
@@ -525,7 +525,7 @@ Missing models default to `unknown`: the call forces conservative handling of it
 
 ## 12. Contracts (user-supplied assumptions)
 
-Contracts let the user state facts the analysis cannot derive, especially at API boundaries. They are read from `recast-contracts.toml` (document 09).
+Contracts let the user state facts the analysis cannot derive, especially at API boundaries. They are read from `ferricast-contracts.toml` (document 09).
 
 ```toml
 [[function]]

@@ -1,0 +1,12 @@
+[package]
+name = "ferricast-schema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The ferricast-ast/1 export format the Clang exporter writes and ferricast reads."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

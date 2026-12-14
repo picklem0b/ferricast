@@ -143,6 +143,100 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferricast-analysis"
+version = "1.4.0"
+dependencies = [
+ "ferricast-ir",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ferricast-cli"
+version = "1.4.0"
+dependencies = [
+ "clap",
+ "ferricast-analysis",
+ "ferricast-frontend",
+ "ferricast-ir",
+ "ferricast-orchestrator",
+ "ferricast-report",
+ "ferricast-schema",
+ "ferricast-translate",
+ "ferricast-verify",
+ "serde_json",
+]
+
+[[package]]
+name = "ferricast-frontend"
+version = "1.4.0"
+dependencies = [
+ "ferricast-ir",
+ "ferricast-schema",
+]
+
+[[package]]
+name = "ferricast-interop"
+version = "1.4.0"
+
+[[package]]
+name = "ferricast-ir"
+version = "1.4.0"
+
+[[package]]
+name = "ferricast-orchestrator"
+version = "1.4.0"
+dependencies = [
+ "ferricast-analysis",
+ "ferricast-ir",
+ "ferricast-report",
+ "ferricast-verify",
+]
+
+[[package]]
+name = "ferricast-report"
+version = "1.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "ferricast-rt"
+version = "1.4.0"
+
+[[package]]
+name = "ferricast-schema"
+version = "1.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ferricast-testkit"
+version = "1.4.0"
+
+[[package]]
+name = "ferricast-translate"
+version = "1.4.0"
+dependencies = [
+ "ferricast-frontend",
+ "ferricast-ir",
+ "ferricast-schema",
+]
+
+[[package]]
+name = "ferricast-verify"
+version = "1.4.0"
+dependencies = [
+ "ferricast-ir",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -204,100 +298,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
-]
-
-[[package]]
-name = "recast-analysis"
-version = "1.4.0"
-dependencies = [
- "recast-ir",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "recast-c"
-version = "1.4.0"
-dependencies = [
- "clap",
- "recast-analysis",
- "recast-frontend",
- "recast-ir",
- "recast-orchestrator",
- "recast-report",
- "recast-schema",
- "recast-translate",
- "recast-verify",
- "serde_json",
-]
-
-[[package]]
-name = "recast-frontend"
-version = "1.4.0"
-dependencies = [
- "recast-ir",
- "recast-schema",
-]
-
-[[package]]
-name = "recast-interop"
-version = "1.4.0"
-
-[[package]]
-name = "recast-ir"
-version = "1.4.0"
-
-[[package]]
-name = "recast-orchestrator"
-version = "1.4.0"
-dependencies = [
- "recast-analysis",
- "recast-ir",
- "recast-report",
- "recast-verify",
-]
-
-[[package]]
-name = "recast-report"
-version = "1.4.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "recast-rt"
-version = "1.4.0"
-
-[[package]]
-name = "recast-schema"
-version = "1.4.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "recast-testkit"
-version = "1.4.0"
-
-[[package]]
-name = "recast-translate"
-version = "1.4.0"
-dependencies = [
- "recast-frontend",
- "recast-ir",
- "recast-schema",
-]
-
-[[package]]
-name = "recast-verify"
-version = "1.4.0"
-dependencies = [
- "recast-ir",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -414,10 +414,10 @@ dependencies = [
 name = "xtask"
 version = "1.4.0"
 dependencies = [
- "recast-frontend",
- "recast-schema",
- "recast-testkit",
- "recast-translate",
+ "ferricast-frontend",
+ "ferricast-schema",
+ "ferricast-testkit",
+ "ferricast-translate",
 ]
 
 [[package]]

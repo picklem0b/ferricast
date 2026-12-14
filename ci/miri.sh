@@ -15,14 +15,14 @@ if ! cargo miri --version >/dev/null 2>&1; then
   exit 4
 fi
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-c
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -45,7 +45,7 @@ with open(os.path.join(work, "compile_commands.json"), "w", encoding="utf-8") as
 PY
 
 # Mutation is a separate criterion; this run only needs V4's Miri evidence.
-"$recast" run --case "$case_dir/case.json" --source "$case_dir/source.c" \
+"$ferricast" run --case "$case_dir/case.json" --source "$case_dir/source.c" \
   --compdb "$work/compile_commands.json" --exporter "$exporter" \
   --out "$work/out" --profile standard --no-mutation --quiet
 

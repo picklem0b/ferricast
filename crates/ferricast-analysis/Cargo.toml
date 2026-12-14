@@ -1,0 +1,13 @@
+[package]
+name = "ferricast-analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Control-flow, definiteness and undefined-behavior analysis over ferricast's TIR."
+
+[dependencies]
+ferricast-ir = { path = "../ferricast-ir", version = "=1.4.0" }
+serde.workspace = true
+serde_json.workspace = true

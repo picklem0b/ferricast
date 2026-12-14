@@ -1,8 +1,8 @@
-# recast documentation
+# ferricast documentation
 
-recast is a C/C++ to memory-safe Rust translator with a built-in verification system. It reads an existing C or C++ codebase, builds a semantic model of how the code uses memory, writes Rust that preserves the original behavior, and checks that claim with tests, fuzzing, sanitizers and, where feasible, formal tools. The output is a Rust crate plus a machine-readable verification report.
+ferricast is a C/C++ to memory-safe Rust translator with a built-in verification system. It reads an existing C or C++ codebase, builds a semantic model of how the code uses memory, writes Rust that preserves the original behavior, and checks that claim with tests, fuzzing, sanitizers and, where feasible, formal tools. The output is a Rust crate plus a machine-readable verification report.
 
-This directory contains the complete specification for building recast. The documents are self-contained: a reader with no other context can build the system from them.
+This directory contains the complete specification for building ferricast. The documents are self-contained: a reader with no other context can build the system from them.
 
 ---
 
@@ -20,7 +20,7 @@ Document numbers are stable identifiers used by rule tables, code comments and c
 | 06  | [`architecture/translation.md`](architecture/translation.md)         | Exact C/C++ to Rust mapping rules, memory strategy tiers, runtime support crate, output layout |
 | 07  | [`architecture/verification.md`](architecture/verification.md)       | Verification ladder, safety gate, report schema, determinism rules                             |
 | 08  | [`guides/interop-and-builds.md`](guides/interop-and-builds.md)       | Mixed C++/Rust builds, FFI shims, incremental migration protocol                               |
-| 09  | [`guides/cli-and-configuration.md`](guides/cli-and-configuration.md) | Commands, `recast.toml`, contracts file, exit codes, output directory layout                   |
+| 09  | [`guides/cli-and-configuration.md`](guides/cli-and-configuration.md) | Commands, `ferricast.toml`, contracts file, exit codes, output directory layout                |
 | 10  | [`guides/testing-and-corpus.md`](guides/testing-and-corpus.md)       | Test pyramid, golden tests, corpus selection, benchmarks, CI                                   |
 | 11  | [`project/roadmap.md`](project/roadmap.md)                           | Ordered milestones with acceptance criteria                                                    |
 | 12  | [`project/decisions-and-risks.md`](project/decisions-and-risks.md)   | Risk register, decision log (ADRs), open questions                                             |
@@ -30,16 +30,16 @@ Document numbers are stable identifiers used by rule tables, code comments and c
 
 Supporting documents:
 
-| Document                                                                 | Purpose                                                     |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| [`architecture/repository-layout.md`](architecture/repository-layout.md) | Crate ownership, file naming, dependency direction, tags    |
-| [`guides/publishing.md`](guides/publishing.md)                           | crates.io names, version pins, publish order and checks     |
-| [`project/review-v1.md`](project/review-v1.md)                           | Critical review of the v1.0 specification                   |
-| [`project/upstream-borrowings.md`](project/upstream-borrowings.md)       | Practices borrowed from rust-anything, with gap and acceptance criteria |
-| [`audits/m0.md`](audits/m0.md)                                           | M0 audit: defects found, repairs and remaining limitations  |
-| [`audits/m1.md`](audits/m1.md)                                           | M1 audit: corpus, verification results and remaining limits |
-| [`audits/m2.md`](audits/m2.md)                                           | M2 audit in progress: build points, assumption and remaining work |
-| [`audits/m3.md`](audits/m3.md)                                           | M3 audit: report, gate, verification ladder, the mutation threshold and remaining work |
+| Document                                                                 | Purpose                                                                                 |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [`architecture/repository-layout.md`](architecture/repository-layout.md) | Crate ownership, file naming, dependency direction, tags                                |
+| [`guides/publishing.md`](guides/publishing.md)                           | crates.io names, version pins, publish order and checks                                 |
+| [`project/review-v1.md`](project/review-v1.md)                           | Critical review of the v1.0 specification                                               |
+| [`project/upstream-borrowings.md`](project/upstream-borrowings.md)       | Practices borrowed from rust-anything, with gap and acceptance criteria                 |
+| [`audits/m0.md`](audits/m0.md)                                           | M0 audit: defects found, repairs and remaining limitations                              |
+| [`audits/m1.md`](audits/m1.md)                                           | M1 audit: corpus, verification results and remaining limits                             |
+| [`audits/m2.md`](audits/m2.md)                                           | M2 audit in progress: build points, assumption and remaining work                       |
+| [`audits/m3.md`](audits/m3.md)                                           | M3 audit: report, gate, verification ladder, the mutation threshold and remaining work  |
 | [`audits/m4.md`](audits/m4.md)                                           | M4 audit in progress: configuration conditions, macro classification and remaining work |
 
 ---
@@ -75,7 +75,7 @@ The words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are use
 Every non-trivial claim in these documents carries one of three provenance labels:
 
 - **[Research]**: stated by a published paper, project page or official source. Listed in document 13.
-- **[Decision]**: a design choice made for recast. It is binding until changed through the decision log.
+- **[Decision]**: a design choice made for ferricast. It is binding until changed through the decision log.
 - **[Assumption]**: believed true but not verified. A builder SHOULD verify it early; if false, record the correction.
 
 Where a section has no label, it is a [Decision].
@@ -88,7 +88,7 @@ Where a section has no label, it is a [Decision].
 
 ### Naming
 
-- The product and CLI are `recast`. The internal representation is **TIR**. The runtime support crate is `recast_rt`.
+- The product and CLI are `ferricast`. The internal representation is **TIR**. The runtime support crate is `ferricast_rt`.
 - Crates and modules use `snake_case`. Rule identifiers use `UPPER-KEBAB` with a category prefix (for example `OWN-001`, `UB-014`, `TR-203`).
 
 ### Documentation layout

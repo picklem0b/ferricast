@@ -15,7 +15,7 @@ name = "xtask"
 path = "src/main.rs"
 
 [dependencies]
-recast-schema = { path = "../crates/recast-schema" }
-recast-frontend = { path = "../crates/recast-frontend" }
-recast-translate = { path = "../crates/recast-translate" }
-recast-testkit = { path = "../crates/recast-testkit" }
+ferricast-schema = { path = "../crates/ferricast-schema" }
+ferricast-frontend = { path = "../crates/ferricast-frontend" }
+ferricast-translate = { path = "../crates/ferricast-translate" }
+ferricast-testkit = { path = "../crates/ferricast-testkit" }

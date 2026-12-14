@@ -5,7 +5,7 @@
 # records, then translated and verified against the C original compiled with the
 # same flags. The script also checks that the crate keeps the conditions as
 # `#[cfg]` attributes, that the manifest declares the features, that the crate
-# builds with and without its default features, and that conditions recast does
+# builds with and without its default features, and that conditions ferricast does
 # not classify are refused by name.
 #
 # This is not the M4 exit criteria of docs/project/roadmap.md: macro use sites
@@ -16,14 +16,14 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-c
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -63,18 +63,18 @@ with open(os.path.join(out, "compile_commands.json"), "w", encoding="utf-8") as 
     json.dump([command], handle, indent=2)
 PY
 
-  if ! "$recast" export --compdb "$out/compile_commands.json" --exporter "$exporter" \
+  if ! "$ferricast" export --compdb "$out/compile_commands.json" --exporter "$exporter" \
       --out "$out" >/dev/null; then
     echo "FAIL $name: export" >&2
     failures=$((failures + 1))
     continue
   fi
-  if ! "$recast" analyze --out "$out" >/dev/null; then
+  if ! "$ferricast" analyze --out "$out" >/dev/null; then
     echo "FAIL $name: analyze" >&2
     failures=$((failures + 1))
     continue
   fi
-  if ! "$recast" translate --out "$out" >/dev/null; then
+  if ! "$ferricast" translate --out "$out" >/dev/null; then
     echo "FAIL $name: translate" >&2
     failures=$((failures + 1))
     continue
@@ -128,7 +128,7 @@ PY
     continue
   fi
 
-  if ! "$recast" verify --case "$case_dir/case.json" --source "$case_dir/source.c" \
+  if ! "$ferricast" verify --case "$case_dir/case.json" --source "$case_dir/source.c" \
       --out "$out" --format json --min-kill-rate 95 >"$out/report.json"; then
     echo "FAIL $name: verify" >&2
     cat "$out/report.json" >&2 || true
@@ -151,7 +151,7 @@ PY
   echo "pass $name: V2 $passed/$calls"
 done
 
-# Conditions recast cannot classify are refused by name instead of becoming a
+# Conditions ferricast cannot classify are refused by name instead of becoming a
 # cfg that selects code the C build never compiled.
 refuse() {
   local label=$1
@@ -175,14 +175,14 @@ command = {
 with open(os.path.join(directory, "compile_commands.json"), "w", encoding="utf-8") as handle:
     json.dump([command], handle, indent=2)
 PY
-  if ! "$recast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
+  if ! "$ferricast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
       --out "$dir/out" >/dev/null 2>&1; then
     echo "FAIL refusal $label: export" >&2
     failures=$((failures + 1))
     return
   fi
   local report="$dir/report.txt"
-  if "$recast" "$stage" --out "$dir/out" >/dev/null 2>"$report"; then
+  if "$ferricast" "$stage" --out "$dir/out" >/dev/null 2>"$report"; then
     echo "FAIL refusal $label: $stage accepted it" >&2
     failures=$((failures + 1))
     return
@@ -280,7 +280,7 @@ command = {
 with open(os.path.join(directory, "compile_commands.json"), "w", encoding="utf-8") as handle:
     json.dump([command], handle, indent=2)
 PY
-if ! "$recast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
+if ! "$ferricast" export --compdb "$dir/compile_commands.json" --exporter "$exporter" \
     --out "$dir/out" >/dev/null 2>&1; then
   echo "FAIL redefine: export" >&2
   failures=$((failures + 1))

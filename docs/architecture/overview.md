@@ -2,15 +2,15 @@
 
 ## 1. System overview
 
-recast is a pipeline of five stages around a central data structure (TIR), plus an interop subsystem and an orchestrator.
+ferricast is a pipeline of five stages around a central data structure (TIR), plus an interop subsystem and an orchestrator.
 
 ```
-                         compile_commands.json + recast.toml + contracts.toml
+                         compile_commands.json + ferricast.toml + contracts.toml
                                           |
                                           v
  +--------------+   AST schema   +--------+   TIR    +-----------+  TIR + facts  +-------------+
  |  EXPORTER    | -------------> |FRONTEND| -------> | ANALYSIS  | ------------> | TRANSLATION |
- | (C++/Clang)  |  recast-ast/1    | (Rust) |          |  (Rust)   |               |   (Rust)    |
+ | (C++/Clang)  |  ferricast-ast/1    | (Rust) |          |  (Rust)   |               |   (Rust)    |
  +--------------+                +--------+          +-----------+               +------+------+
                                                                                         |
                                                                           Rust crate + tier map
@@ -58,11 +58,11 @@ These apply to every component.
 
 ### 2.4 Explainability
 
-- Every decision the translator makes (tier choice, type mapping, rule application) MUST be recorded with a rule ID, the facts used and the alternatives rejected, retrievable by `recast explain`.
+- Every decision the translator makes (tier choice, type mapping, rule application) MUST be recorded with a rule ID, the facts used and the alternatives rejected, retrievable by `ferricast explain`.
 
 ### 2.5 Safety of the tool itself
 
-- recast processes untrusted source code. The exporter MUST NOT execute any code from the input. Verification stages that _do_ execute code (running original and translated programs, fuzzing) MUST run in a sandbox with no network access and limited filesystem access (see `docs/architecture/verification.md`).
+- ferricast processes untrusted source code. The exporter MUST NOT execute any code from the input. Verification stages that _do_ execute code (running original and translated programs, fuzzing) MUST run in a sandbox with no network access and limited filesystem access (see `docs/architecture/verification.md`).
 
 ## 3. Technology choices
 
@@ -70,7 +70,7 @@ These apply to every component.
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Core language             | Rust, stable toolchain                                                                                                                            | Same ecosystem as the target; memory safety in the tool; strong enum and pattern support suit IR work                                                                                                                                       |
 | C/C++ front end           | Clang LibTooling in a small C++ exporter                                                                                                          | A C++ parser written from scratch is a multi-year effort. **[Research]** C2Rust parses and type-checks with Clang and consumes a Clang-derived AST; Clang LibTooling is the standard route to this and works from a `compile_commands.json` |
-| Exporter output           | Versioned binary or JSON-lines schema `recast-ast/1`                                                                                              | Decouples Clang's evolving AST from the Rust core                                                                                                                                                                                           |
+| Exporter output           | Versioned binary or JSON-lines schema `ferricast-ast/1`                                                                                           | Decouples Clang's evolving AST from the Rust core                                                                                                                                                                                           |
 | Build awareness           | `compile_commands.json`                                                                                                                           | Clang tools use it to reproduce exact flags per file                                                                                                                                                                                        |
 | Internal IR               | TIR (own)                                                                                                                                         | Independence from Clang's AST details; designed for analysis and for readable output                                                                                                                                                        |
 | Constraint solving        | Z3 via a `ConstraintSolver` trait                                                                                                                 | **[Research]** Crown formulates ownership inference as constraints solved with a SAT/SMT solver (z3 binding)                                                                                                                                |
@@ -78,53 +78,53 @@ These apply to every component.
 | Parallelism               | Work-stealing thread pool, per translation unit and per call-graph strongly connected component                                                   | Scales on many-core machines                                                                                                                                                                                                                |
 | Generated code formatting | `rustfmt` with a pinned config                                                                                                                    | Stable, readable output                                                                                                                                                                                                                     |
 | Verification tooling      | `cargo check`, `clippy`, `cargo test`, Miri, `cargo-fuzz` or AFL++, AddressSanitizer/UBSan/TSan on the original, optional Kani for bounded proofs | Standard ecosystem tools                                                                                                                                                                                                                    |
-| Mixed-language builds     | Generated `extern "C"` shims, `cbindgen` for headers, optional `cxx` where suitable, Corrosion for CMake, `rules_rust` for Bazel                  | See `docs/guides/interop-and-builds.md`                                                                                                                                                                                                   |
+| Mixed-language builds     | Generated `extern "C"` shims, `cbindgen` for headers, optional `cxx` where suitable, Corrosion for CMake, `rules_rust` for Bazel                  | See `docs/guides/interop-and-builds.md`                                                                                                                                                                                                     |
 
 Where the table says "optional", the builder MAY defer it; where it names a specific tool, substitute only through a recorded decision.
 
 ## 4. Repository layout
 
 ```
-recast/
+ferricast/
   Cargo.toml                    workspace manifest
   rust-toolchain.toml           pinned stable toolchain
-  exporter/                     C++ project (CMake) producing recast-exporter binary
+  exporter/                     C++ project (CMake) producing ferricast-exporter binary
     src/
     CMakeLists.txt
   crates/
-    recast-schema/                recast-ast schema types shared with the exporter (generated or hand-synced)
-    recast-ir/                    TIR data structures, builders, serialization, validation
-    recast-frontend/              schema -> TIR, TU merge, macro and configuration resolution
-    recast-analysis/              alias, ownership, lifetime, nullability, array, UB, template analyses
-    recast-translate/             rule engine, type mapping, expression/statement emitters, idiom pass
-    recast-rt/                    runtime support crate shipped with generated code (see 06)
-    recast-verify/                differential harness, fuzz glue, sanitizer drivers
-    recast-report/                recast-report/1 schema, gate profiles, report rendering
-    recast-interop/               shim generator, header generation, build-system integration
-    recast-orchestrator/          pipeline driver, report assembly, scheduler, cache
-    recast-c/                     command-line interface
-    recast-testkit/               shared test helpers, golden-file utilities
+    ferricast-schema/        ferricast-ast schema types shared with the exporter (generated or hand-synced)
+    ferricast-ir/            TIR data structures, builders, serialization, validation
+    ferricast-frontend/      schema -> TIR, TU merge, macro and configuration resolution
+    ferricast-analysis/      alias, ownership, lifetime, nullability, array, UB, template analyses
+    ferricast-translate/     rule engine, type mapping, expression/statement emitters, idiom pass
+    ferricast-rt/            runtime support crate shipped with generated code (see 06)
+    ferricast-verify/        differential harness, fuzz glue, sanitizer drivers
+    ferricast-report/        ferricast-report/1 schema, gate profiles, report rendering
+    ferricast-interop/       shim generator, header generation, build-system integration
+    ferricast-orchestrator/  pipeline driver, report assembly, scheduler, cache
+    ferricast-cli/           command-line interface
+    ferricast-testkit/       shared test helpers, golden-file utilities
   corpus/                       real projects used for testing (git submodules or pinned archives)
   benchmarks/                   performance and accuracy tracking
   docs/                         this document set
   xtask/                        build and CI helper commands
 ```
 
-Folder names from earlier design sketches map to crates as follows: `frontend/clang_bridge` -> `exporter/` and `recast-frontend`; `frontend/ir_builder` -> `recast-frontend` and `recast-ir`; `frontend/macro_resolver` -> `recast-frontend` (macro module); `analysis/*` -> `recast-analysis`; `translation/*` -> `recast-translate` and `recast-rt`; `verification/*` -> `recast-verify`; `interop/*` -> `recast-interop`; `orchestrator/*` -> `recast-orchestrator`.
+Folder names from earlier design sketches map to crates as follows: `frontend/clang_bridge` -> `exporter/` and `ferricast-frontend`; `frontend/ir_builder` -> `ferricast-frontend` and `ferricast-ir`; `frontend/macro_resolver` -> `ferricast-frontend` (macro module); `analysis/*` -> `ferricast-analysis`; `translation/*` -> `ferricast-translate` and `ferricast-rt`; `verification/*` -> `ferricast-verify`; `interop/*` -> `ferricast-interop`; `orchestrator/*` -> `ferricast-orchestrator`.
 
 ### Crate dependency rules (acyclic)
 
 ```
-recast-schema <- recast-frontend <- recast-analysis <- recast-translate
-recast-ir     <- (recast-frontend, recast-analysis, recast-translate, recast-verify, recast-interop)
-recast-rt     (standalone; depended on by generated code only, not by the tool)
-recast-report <- (recast-orchestrator, recast-c)
-recast-interop <- recast-translate, recast-verify
-recast-orchestrator <- recast-ir, recast-analysis, recast-translate, recast-verify, recast-report
-recast-c <- recast-orchestrator, recast-report
+ferricast-schema <- ferricast-frontend <- ferricast-analysis <- ferricast-translate
+ferricast-ir     <- (ferricast-frontend, ferricast-analysis, ferricast-translate, ferricast-verify, ferricast-interop)
+ferricast-rt     (standalone; depended on by generated code only, not by the tool)
+ferricast-report <- (ferricast-orchestrator, ferricast-cli)
+ferricast-interop <- ferricast-translate, ferricast-verify
+ferricast-orchestrator <- ferricast-ir, ferricast-analysis, ferricast-translate, ferricast-verify, ferricast-report
+ferricast-cli <- ferricast-orchestrator, ferricast-report
 ```
 
-`recast-ir` MUST NOT depend on any stage crate. Stage crates MUST NOT depend on each other except as shown.
+`ferricast-ir` MUST NOT depend on any stage crate. Stage crates MUST NOT depend on each other except as shown.
 
 ## 5. Component responsibilities
 
@@ -136,20 +136,20 @@ recast-c <- recast-orchestrator, recast-report
 - MUST NOT resolve or hide macros; it reports both the expanded AST and the macro trail so the frontend can reconstruct abstractions.
 - Version-stamps its output with schema version and Clang version.
 
-### 5.2 Frontend (`recast-frontend`)
+### 5.2 Frontend (`ferricast-frontend`)
 
 - Reads exporter output for all TUs and merges items by USR (a header included in many TUs yields one item).
 - Builds TIR (see `docs/architecture/ir.md`).
 - Resolves **configurations**: determines, per source line or item, the condition under which it is active (see section 6 of `docs/architecture/analysis.md`); produces one TIR per configuration of interest, or one TIR with conditional items.
 - Validates TIR invariants (see `04`) and fails fast on violations.
 
-### 5.3 Analysis (`recast-analysis`)
+### 5.3 Analysis (`ferricast-analysis`)
 
 - Computes the facts defined in `docs/architecture/analysis.md` and stores them in the TIR fact tables.
 - Provides the _ownership decision_ for every pointer-typed place and the _UB findings_ list.
 - Exposes a stable API: `analyze(tir: &mut Tir, config: &AnalysisConfig) -> AnalysisSummary`.
 
-### 5.4 Translation (`recast-translate`)
+### 5.4 Translation (`ferricast-translate`)
 
 - Chooses the tier for each function and type.
 - Maps types, expressions and statements to Rust syntax trees (an internal Rust AST, not strings), then pretty-prints.
@@ -157,30 +157,30 @@ recast-c <- recast-orchestrator, recast-report
 - Emits the Cargo workspace for the output and the tier map.
 - Records the explanation for every choice.
 
-### 5.5 Runtime support (`recast-rt`)
+### 5.5 Runtime support (`ferricast-rt`)
 
 - A small Rust crate that generated code depends on. Contains the checked cell types, byte string, exception type, C-library shims and boundary helpers. See `docs/architecture/translation.md` section 9.
 - MUST be `#![forbid(unsafe_code)]` except in clearly separated modules (`ffi`, `raw`) that wrap unavoidable `unsafe` with documented invariants.
 
-### 5.6 Verification (`recast-verify`)
+### 5.6 Verification (`ferricast-verify`)
 
 - Implements rungs V0 to V5 of the verification ladder. See `docs/architecture/verification.md`.
 
-### 5.7 Report and safety gate (`recast-report`)
+### 5.7 Report and safety gate (`ferricast-report`)
 
-- Owns the `recast-report/1` schema, validation, Markdown rendering and the gate profiles and rules. It reads evidence; it never translates or executes code.
+- Owns the `ferricast-report/1` schema, validation, Markdown rendering and the gate profiles and rules. It reads evidence; it never translates or executes code.
 
-### 5.8 Interop (`recast-interop`)
+### 5.8 Interop (`ferricast-interop`)
 
 - Generates `extern "C"` shims, C headers (via cbindgen-style generation), layout assertions and build glue. See `docs/guides/interop-and-builds.md`.
 
-### 5.9 Orchestrator (`recast-orchestrator`)
+### 5.9 Orchestrator (`ferricast-orchestrator`)
 
 - Drives the stages, parallelizes per translation unit and per call-graph SCC, assembles the report from the stages' outputs, caches by content hash, and records timings.
 
 ## 6. Data flow and artifacts
 
-All intermediate artifacts are written under the output directory (`recast-out/` by default; see `docs/guides/cli-and-configuration.md`) so any stage can be re-run or inspected.
+All intermediate artifacts are written under the output directory (`ferricast-out/` by default; see `docs/guides/cli-and-configuration.md`) so any stage can be re-run or inspected.
 
 | Stage        | Reads                              | Writes                                                  |
 | ------------ | ---------------------------------- | ------------------------------------------------------- |
@@ -218,7 +218,7 @@ Finding {
 }
 ```
 
-Panics inside recast indicate a recast bug. The orchestrator MUST catch them at the item boundary, convert them to an internal-error finding with the item degraded to T4, and mark the run as `degraded` in the report. A run with any internal error MUST NOT report a clean verdict.
+Panics inside ferricast indicate a ferricast bug. The orchestrator MUST catch them at the item boundary, convert them to an internal-error finding with the item degraded to T4, and mark the run as `degraded` in the report. A run with any internal error MUST NOT report a clean verdict.
 
 ## 9. Extensibility points
 
@@ -230,12 +230,12 @@ Panics inside recast indicate a recast bug. The orchestrator MUST catch them at 
 
 ## 10. Versioning and compatibility
 
-- Schema versions (`recast-ast/N`, `tir/N`, `report/N`) are integers; breaking changes bump N. The reader MUST refuse unknown major versions with a clear message.
+- Schema versions (`ferricast-ast/N`, `tir/N`, `report/N`) are integers; breaking changes bump N. The reader MUST refuse unknown major versions with a clear message.
 - The rule set has a content hash recorded in every report.
-- Output Rust targets a declared Rust edition and minimum supported Rust version (MSRV), recorded in `recast.toml` and the generated `Cargo.toml`.
+- Output Rust targets a declared Rust edition and minimum supported Rust version (MSRV), recorded in `ferricast.toml` and the generated `Cargo.toml`.
 
 ## 11. Security and sandboxing
 
 - The exporter runs with read-only access to the source tree and no network.
 - Verification that runs program code uses a sandbox (container or equivalent) with: no network, read-only source mounts, a scratch directory, CPU and memory limits, and a wall-clock cap per test.
-- recast never uploads source code anywhere. All processing is local to the machine or the customer's own infrastructure. An optional AI layer, if enabled in a future milestone, MUST be opt-in per project and MUST support self-hosted models.
+- ferricast never uploads source code anywhere. All processing is local to the machine or the customer's own infrastructure. An optional AI layer, if enabled in a future milestone, MUST be opt-in per project and MUST support self-hosted models.

@@ -7,14 +7,14 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-exporter="$root/exporter/build/recast-exporter"
+exporter="$root/exporter/build/ferricast-exporter"
 if [[ ! -x "$exporter" ]]; then
   echo "missing $exporter; build exporter/ first" >&2
   exit 4
 fi
 
-cargo build --quiet -p recast-c
-recast="$root/target/debug/recast"
+cargo build --quiet -p ferricast-cli
+ferricast="$root/target/debug/ferricast"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -43,23 +43,23 @@ with open(os.path.join(out, "compile_commands.json"), "w", encoding="utf-8") as 
     json.dump([command], handle, indent=2)
 PY
 
-  if ! "$recast" export --compdb "$out/compile_commands.json" --exporter "$exporter" \
+  if ! "$ferricast" export --compdb "$out/compile_commands.json" --exporter "$exporter" \
       --out "$out" >/dev/null; then
     echo "FAIL $name: export" >&2
     failures=$((failures + 1))
     continue
   fi
-  if ! "$recast" analyze --out "$out" >/dev/null; then
+  if ! "$ferricast" analyze --out "$out" >/dev/null; then
     echo "FAIL $name: analyze" >&2
     failures=$((failures + 1))
     continue
   fi
-  if ! "$recast" translate --out "$out" >/dev/null; then
+  if ! "$ferricast" translate --out "$out" >/dev/null; then
     echo "FAIL $name: translate" >&2
     failures=$((failures + 1))
     continue
   fi
-  if ! "$recast" verify --case "$case_dir/case.json" --source "$case_dir/source.c" \
+  if ! "$ferricast" verify --case "$case_dir/case.json" --source "$case_dir/source.c" \
       --out "$out" --format json --min-kill-rate 95 >"$out/report.json"; then
     echo "FAIL $name: verify" >&2
     cat "$out/report.json" >&2 || true

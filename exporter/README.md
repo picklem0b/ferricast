@@ -1,6 +1,6 @@
-# recast exporter
+# ferricast exporter
 
-The exporter reads C with Clang LibTooling and writes `recast-ast/1` JSON for the Rust frontend. It never executes the input.
+The exporter reads C with Clang LibTooling and writes `ferricast-ast/1` JSON for the Rust frontend. It never executes the input.
 
 ## Requirements
 
@@ -30,8 +30,8 @@ cmake --build exporter/build
 ## Run
 
 ```sh
-exporter/build/recast-exporter --compdb build/compile_commands.json > ast.json
-exporter/build/recast-exporter --compdb build/compile_commands.json --file src/add.c > add.json
+exporter/build/ferricast-exporter --compdb build/compile_commands.json > ast.json
+exporter/build/ferricast-exporter --compdb build/compile_commands.json --file src/add.c > add.json
 ```
 
 `--compdb` names the `compile_commands.json` file. Without `--file`, every source file in the database is exported. The JSON document has one target record and one translation unit per source file.
