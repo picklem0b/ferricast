@@ -296,3 +296,5 @@ Follow [`CONTRIBUTING.md`](../../CONTRIBUTING.md): Conventional Commits, one pur
 | `v1.4.28`            | M4: a macro redefined after `#undef` exports the definition in force, not a duplicate. |
 | `v1.4.29`            | M4: feature atoms become lower-case Cargo features (`use_fast`), per document 06. |
 | `v1.4.30`            | M4: the audit states the taxonomy's `XMacro` gap and the checks the script actually runs. |
+| `v1.4.31`            | M4: the conjunction test and the corpus expectation use the lower-case feature. |
+| `v1.4.32`            | M4: a conditional directive inside a record is refused by name instead of losing the other branches' layout. |

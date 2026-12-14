@@ -5,8 +5,8 @@
 use recast_frontend::lower;
 use recast_ir::{ConfigCondition, ExprKind as TirExprKind};
 use recast_schema::{
-    Ast, ConditionalRegion, Expr, ExprKind, Function, MacroDef, Param, Span, Stmt, Target,
-    TranslationUnit, Ty, SCHEMA_NAME,
+    Ast, ConditionalRegion, Expr, ExprKind, Field, Function, MacroDef, Param, Record, RecordKind,
+    Span, Stmt, Target, TranslationUnit, Ty, SCHEMA_NAME,
 };
 
 fn span(line: u32) -> Span {
@@ -224,6 +224,42 @@ fn a_macro_constant_does_not_shadow_a_declaration() {
         max[0].init.as_ref().map(|init| init.kind.clone()),
         Some(TirExprKind::IntLit(1))
     );
+}
+
+#[test]
+fn a_conditional_field_refuses_the_record() {
+    let mut document = case(&[]);
+    let unit = &mut document.translation_units[0];
+    unit.records.push(Record {
+        name: "point".to_string(),
+        kind: RecordKind::Struct,
+        fields: vec![
+            Field {
+                name: "x".to_string(),
+                ty: int(),
+                span: span(20),
+            },
+            Field {
+                name: "y".to_string(),
+                ty: int(),
+                span: span(23),
+            },
+        ],
+        size: 8,
+        align: 4,
+        span: span(19),
+    });
+    unit.conditional_regions.push(ConditionalRegion {
+        start_line: 22,
+        end_line: 24,
+        condition: "defined(PADDED)".to_string(),
+    });
+
+    let error = lower(&document).expect_err("a field-level condition is refused");
+    let message = error.to_string();
+    assert!(message.contains("field-level condition"), "{message}");
+    assert!(message.contains("point"), "{message}");
+    assert!(message.contains('y'), "{message}");
 }
 
 #[test]

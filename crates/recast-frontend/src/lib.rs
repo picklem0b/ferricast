@@ -92,6 +92,7 @@ pub fn lower(ast: &schema::Ast) -> Result<Program, FrontendError> {
     for unit in &ast.translation_units {
         lowerer.regions = regions_for(unit)?;
         for record in &unit.records {
+            refuse_field_conditions(record, &lowerer.regions)?;
             let config = condition_at(&lowerer.regions, record.span.line);
             lowerer.lower_record(record, &unit.file, config)?;
         }
@@ -302,6 +303,39 @@ fn refuse_statement_conditions(
                         "a conditional directive covers line {line} inside the body; \
                          statement-level conditions are not translated yet, so the branch \
                          would be lost. Move the directive outside the function"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Refuse a conditional directive that covers part of a record.
+///
+/// The exporter reads the program Clang selected, so a field inside an inactive
+/// branch is not in the AST while a field of the active branch is. The record's
+/// own condition cannot express that: the layout would be translated as the
+/// record's layout in every configuration. Until field-level conditions have a
+/// TIR form, such a record is refused by name, like a body-level directive.
+fn refuse_field_conditions(
+    record: &schema::Record,
+    regions: &[Region],
+) -> Result<(), FrontendError> {
+    let declaration_line = record.span.line;
+    for field in &record.fields {
+        for region in regions {
+            let inside = field.span.line >= region.start_line && field.span.line <= region.end_line;
+            let declaration_inside =
+                declaration_line >= region.start_line && declaration_line <= region.end_line;
+            if inside && !declaration_inside {
+                return Err(FrontendError::new(
+                    format!("records[{}].fields[{}]", record.name, field.name),
+                    format!(
+                        "a conditional directive covers line {} inside the record; field-level \
+                         conditions are not translated yet, so the layout of one branch would \
+                         be lost. Move the directive outside the record",
+                        field.span.line
                     ),
                 ));
             }

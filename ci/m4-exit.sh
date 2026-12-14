@@ -235,10 +235,26 @@ int pick(int x) {
 }
 EOF
 
+cat >"$work/field.c" <<'EOF'
+struct point {
+    int x;
+#ifdef PADDED
+    int y;
+#else
+    int z;
+#endif
+};
+
+int point_x(struct point value) {
+    return value.x;
+}
+EOF
+
 refuse "value-atom" "$work/value.c" analyze "value atom"
 refuse "compiler-atom" "$work/compiler.c" translate "compiler atom"
 refuse "statement-condition" "$work/statement.c" translate "statement-level condition"
 refuse "value-atom-bare" "$work/value-bare.c" translate "value atom"
+refuse "field-condition" "$work/field.c" analyze "field-level condition"
 
 # A macro redefined after #undef is one definition, the one in force, not a
 # duplicate the schema rejects.
